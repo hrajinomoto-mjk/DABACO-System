@@ -11,6 +11,98 @@ import {
 } from '../types';
 
 export const SCHEMA_DEFINITIONS: Record<BulkUploadTarget, SchemaFieldDefinition[]> = {
+  unified: [
+    {
+      key: 'year',
+      label: 'Tahun (Year)',
+      required: true,
+      type: 'number',
+      description: 'Tahun kalender/anggaran 4 digit (contoh: 2026)',
+      example: '2026',
+      aliases: ['tahun', 'year', 'fy', 'fiscal year', 'fiscal_year', 'thn', 'periode_tahun']
+    },
+    {
+      key: 'month',
+      label: 'Bulan (Month)',
+      required: true,
+      type: 'month',
+      description: 'Nama bulan (Jan..Dec, Mei/Agu/Des, atau angka 1..12)',
+      example: 'Jan',
+      aliases: ['bulan', 'month', 'bln', 'period', 'periode', 'mo', 'nama_bulan']
+    },
+    {
+      key: 'costCenter',
+      label: 'Cost Center',
+      required: true,
+      type: 'string',
+      description: 'Kode unit kerja / departemen (contoh: HR001, PR002)',
+      example: 'HR001',
+      aliases: ['cost center', 'cost_center', 'costcenter', 'cc', 'kode cc', 'kode_cc', 'department', 'departemen', 'dept']
+    },
+    {
+      key: 'item',
+      label: 'Kode Item (Account)',
+      required: true,
+      type: 'string',
+      description: 'Kode akun pengeluaran dari Master Item (contoh: HR001SALARY)',
+      example: 'HR001SALARY',
+      aliases: ['kode item', 'kode_item', 'item code', 'item_code', 'itemcode', 'item', 'account', 'akun', 'kode_akun', 'coa']
+    },
+    {
+      key: 'itemName',
+      label: 'Nama Item (Opsional)',
+      required: false,
+      type: 'string',
+      description: 'Label nama item (otomatis mengisi nama jika kode item baru)',
+      example: 'Gaji & Tunjangan Karyawan',
+      aliases: ['nama_item_opsional', 'nama item', 'nama_item', 'item_name', 'itemname', 'nama_akun']
+    },
+    {
+      key: 'budgetAmount',
+      label: 'Nominal Budget',
+      required: false,
+      type: 'number',
+      description: 'Anggaran plafon (kosongkan jika baris tidak mengubah Budget)',
+      example: '150000000',
+      aliases: ['nominal_budget', 'nominal budget', 'budget', 'budget_plan', 'budget_amount', 'plafon', 'anggaran', 'nominal_plafon']
+    },
+    {
+      key: 'forecastAmount',
+      label: 'Nominal Forecast',
+      required: false,
+      type: 'number',
+      description: 'Estimasi proyeksi (kosongkan jika baris tidak mengubah Forecast)',
+      example: '148000000',
+      aliases: ['nominal_forecast', 'nominal forecast', 'forecast', 'forecast_amount', 'proyeksi', 'estimasi', 'prediksi']
+    },
+    {
+      key: 'realizationAmount',
+      label: 'Nominal Realisasi',
+      required: false,
+      type: 'number',
+      description: 'Aktual pengeluaran (kosongkan jika belum ada realisasi)',
+      example: '145500000',
+      aliases: ['nominal_realisasi', 'nominal realisasi', 'realisasi', 'realization', 'realization_amount', 'aktual', 'actual', 'pengeluaran']
+    },
+    {
+      key: 'realizationDate',
+      label: 'Tanggal Realisasi (Opsional)',
+      required: false,
+      type: 'date',
+      description: 'Format YYYY-MM-DD / DD-MM-YYYY (jika kosong, otomatis awal bulan)',
+      example: '2026-01-25',
+      aliases: ['tanggal_realisasi', 'tanggal realisasi', 'tanggal', 'tgl', 'date', 'tgl_realisasi', 'trans_date', 'transaction_date']
+    },
+    {
+      key: 'keterangan',
+      label: 'Keterangan / Catatan (Opsional)',
+      required: false,
+      type: 'string',
+      description: 'Memo transaksi realisasi atau catatan update dokumen',
+      example: 'Update realisasi & revisi forecast Q1',
+      aliases: ['keterangan', 'catatan', 'memo', 'notes', 'deskripsi', 'description', 'remarks', 'uraian', 'referensi']
+    }
+  ],
   budget: [
     {
       key: 'year',
@@ -180,12 +272,22 @@ const MONTH_MAP: Record<string, string> = {
   '5': 'May', '05': 'May', 'may': 'May', 'mei': 'May',
   '6': 'Jun', '06': 'Jun', 'jun': 'Jun', 'juni': 'Jun', 'june': 'Jun',
   '7': 'Jul', '07': 'Jul', 'jul': 'Jul', 'juli': 'Jul', 'july': 'Jul',
-  '8': 'Aug', '08': 'Aug', 'aug': 'Aug', 'agustus': 'Aug', 'august': 'Aug',
-  '9': 'Sep', '09': 'Sep', 'sep': 'Sep', 'september': 'Sep',
-  '10': 'Oct', 'oct': 'Oct', 'oktober': 'Oct', 'october': 'Oct',
-  '11': 'Nov', 'nov': 'Nov', 'november': 'Nov',
-  '12': 'Dec', 'dec': 'Dec', 'desember': 'Dec', 'december': 'Dec'
+  '8': 'Aug', '08': 'Aug', 'aug': 'Aug', 'agu': 'Aug', 'agt': 'Aug', 'agustus': 'Aug', 'august': 'Aug',
+  '9': 'Sep', '09': 'Sep', 'sep': 'Sep', 'sept': 'Sep', 'september': 'Sep',
+  '10': 'Oct', 'oct': 'Oct', 'okt': 'Oct', 'oktober': 'Oct', 'october': 'Oct',
+  '11': 'Nov', 'nov': 'Nov', 'nop': 'Nov', 'nopember': 'Nov', 'november': 'Nov',
+  '12': 'Dec', 'dec': 'Dec', 'des': 'Dec', 'desember': 'Dec', 'december': 'Dec'
 };
+
+const MONTH_TO_NUM: Record<string, string> = {
+  Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06',
+  Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12'
+};
+
+export function monthToNumberStr(month: string): string {
+  const norm = normalizeMonth(month);
+  return (norm && MONTH_TO_NUM[norm]) || '01';
+}
 
 /**
  * Parses raw CSV string into headers and rows.
@@ -410,9 +512,37 @@ export function normalizeMonth(val: string | undefined): string | null {
 /**
  * Normalizes date string into YYYY-MM-DD
  */
-export function normalizeDate(val: string | undefined): { dateStr: string; year: number; month: string } | null {
-  if (!val) return null;
-  const str = val.trim();
+export function normalizeDate(val: string | number | Date | undefined): { dateStr: string; year: number; month: string } | null {
+  if (val === undefined || val === null || val === '') return null;
+
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    const y = val.getFullYear();
+    const m = val.getMonth() + 1;
+    const d = val.getDate();
+    const monthStr = normalizeMonth(String(m)) || 'Jan';
+    const formattedDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    return { dateStr: formattedDate, year: y, month: monthStr };
+  }
+
+  const str = String(val).trim();
+  if (!str) return null;
+
+  // 0. Check Excel serial date number (e.g., 45000..60000)
+  if (/^\d{5}(\.\d+)?$/.test(str)) {
+    const serial = Math.floor(Number(str));
+    if (serial > 25000 && serial < 80000) {
+      const utcDays = serial - 25569;
+      const dt = new Date(utcDays * 86400 * 1000);
+      if (!isNaN(dt.getTime())) {
+        const y = dt.getUTCFullYear();
+        const m = dt.getUTCMonth() + 1;
+        const d = dt.getUTCDate();
+        const monthStr = normalizeMonth(String(m)) || 'Jan';
+        const formattedDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        return { dateStr: formattedDate, year: y, month: monthStr };
+      }
+    }
+  }
 
   // 1. Check ISO format YYYY-MM-DD
   const isoMatch = str.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
@@ -750,6 +880,13 @@ export function preValidateRows(
  * Generates sample CSV template content for user download
  */
 export function generateSampleCSV(target: BulkUploadTarget): string {
+  if (target === 'unified') {
+    return `Tahun,Bulan,Cost_Center,Kode_Item,Nama_Item_Opsional,Nominal_Budget,Nominal_Forecast,Nominal_Realisasi,Tanggal_Realisasi,Keterangan
+2026,Jan,HR001,HR001SALARY,Gaji Karyawan,150000000,148000000,147500000,2026-01-25,"Payroll Karyawan Tetap Jan 2026"
+2026,Jan,HR001,HR001BONUS,Bonus & Tunjangan,45000000,42000000,, ,"Revisi forecast bonus"
+2026,Jan,PR002,PR002RAWMEAT,Bahan Baku Utama,320000000,315000000,310000000,2026-01-28,"PO-2026-004 Pembelian Bahan Baku"
+2026,Feb,HR001,HR001TRAINING,Pelatihan & Sertifikasi,65000000,68000000,71500000,2026-02-10,"Pelatihan Food Safety & ISO 22000"`;
+  }
   if (target === 'budget') {
     return `Tahun,Bulan,Cost_Center,Kode_Item,Nominal_Plafon
 2026,Jan,HR001,HR001SALARY,150000000

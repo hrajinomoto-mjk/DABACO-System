@@ -176,7 +176,34 @@ export interface EmailSetting {
   smtpStatus: 'Ready' | 'Testing';
 }
 
-export type BulkUploadTarget = 'budget' | 'forecast' | 'realization';
+export type BulkUploadTarget = 'unified' | 'budget' | 'forecast' | 'realization';
+
+export type ImportWriteMode = 'upsert' | 'append' | 'overwrite';
+
+export interface UnifiedParsedRow {
+  year: number;
+  month: string;
+  costCenter: string;
+  item: string;
+  itemName?: string;
+  budgetAmount: number | null;
+  forecastAmount: number | null;
+  realizationAmount: number | null;
+  realizationDate?: string;
+  keterangan?: string;
+}
+
+export interface UnifiedImportPayload {
+  budget: Omit<BudgetRecord, 'id'>[];
+  forecast: Omit<ForecastRecord, 'id'>[];
+  realization: Omit<RealizationRecord, 'id'>[];
+  optionalItemNames: Record<string, string>;
+  includedTargets: {
+    budget: boolean;
+    forecast: boolean;
+    realization: boolean;
+  };
+}
 
 export interface SchemaFieldDefinition {
   key: string;
@@ -209,4 +236,10 @@ export interface PreValidationSummary {
   errorCount: number;
   warningCount: number;
   unmappedRequiredFields: string[];
+  budgetCount?: number;
+  forecastCount?: number;
+  realizationCount?: number;
+  totalBudgetAmount?: number;
+  totalForecastAmount?: number;
+  totalRealizationAmount?: number;
 }

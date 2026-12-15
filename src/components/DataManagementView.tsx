@@ -1,12 +1,13 @@
 import React, { useState, useMemo } from 'react';
 import { Plus, Search, Edit2, Trash2, FileSpreadsheet, X, Check, Filter, Upload, Database, Download, RefreshCw, ShieldCheck, CheckCircle2, UploadCloud, Sliders } from 'lucide-react';
-import { BudgetRecord, ForecastRecord, RealizationRecord, MasterCostCenter, MasterItem } from '../types';
+import { BudgetRecord, ForecastRecord, RealizationRecord, MasterCostCenter, MasterItem, BulkUploadTarget, ImportWriteMode, UnifiedImportPayload } from '../types';
 import { formatIDR } from '../utils/pdfGenerator';
 import { MONTH_NAMES, FY_MONTH_NAMES, FY_MONTH_DETAILS, getRecordFY } from '../mockData';
 import { BulkUploadModal } from './BulkUploadModal';
 import { SystemAlertModal } from './SystemAlertModal';
 import { DownloadConfirmModal } from './DownloadConfirmModal';
 import { ChangeConfirmModal } from './ChangeConfirmModal';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export type ManagementType = 'budget' | 'forecast' | 'realization';
 
@@ -20,15 +21,16 @@ interface DataManagementViewProps {
   onAddBudget: (record: Omit<BudgetRecord, 'id'>) => void;
   onEditBudget: (id: string, record: Partial<BudgetRecord>) => void;
   onDeleteBudget: (id: string) => void;
-  onBatchAddBudget: (records: Omit<BudgetRecord, 'id'>[], mode?: 'append' | 'overwrite') => void;
+  onBatchAddBudget: (records: Omit<BudgetRecord, 'id'>[], mode?: ImportWriteMode) => void;
   onAddForecast: (record: Omit<ForecastRecord, 'id'>) => void;
   onEditForecast: (id: string, record: Partial<ForecastRecord>) => void;
   onDeleteForecast: (id: string) => void;
-  onBatchAddForecast: (records: Omit<ForecastRecord, 'id'>[], mode?: 'append' | 'overwrite') => void;
+  onBatchAddForecast: (records: Omit<ForecastRecord, 'id'>[], mode?: ImportWriteMode) => void;
   onAddRealization: (record: Omit<RealizationRecord, 'id'>) => void;
   onEditRealization: (id: string, record: Partial<RealizationRecord>) => void;
   onDeleteRealization: (id: string) => void;
-  onBatchAddRealization: (records: Omit<RealizationRecord, 'id'>[], mode?: 'append' | 'overwrite') => void;
+  onBatchAddRealization: (records: Omit<RealizationRecord, 'id'>[], mode?: ImportWriteMode) => void;
+  onUnifiedBatchImport?: (payload: UnifiedImportPayload, mode: ImportWriteMode) => void;
   onResetDatabase?: () => void;
   onExportBackup?: () => void;
   onPushToSupabase?: () => void;
@@ -60,6 +62,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
   onEditRealization,
   onDeleteRealization,
   onBatchAddRealization,
+  onUnifiedBatchImport,
   onResetDatabase,
   onExportBackup,
   onPushToSupabase,
@@ -71,11 +74,13 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
   lastSyncTime = null,
   darkMode
 }) => {
+  const { tr } = useLanguage();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCostCenter, setSelectedCostCenter] = useState('ALL');
   const [selectedFY, setSelectedFY] = useState('2026');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
+  const [bulkUploadDefaultTarget, setBulkUploadDefaultTarget] = useState<BulkUploadTarget>('unified');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showBackupDownloadConfirm, setShowBackupDownloadConfirm] = useState(false);
@@ -273,12 +278,19 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
-            onClick={() => setIsBulkUploadOpen(true)}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-            title="Unggah berkas spreadsheet/CSV langsung ke database"
+            data-i18n-native="true"
+            onClick={() => {
+              setBulkUploadDefaultTarget('unified');
+              setIsBulkUploadOpen(true);
+            }}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold text-xs transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+            title={tr(
+              'Unduh & unggah form Excel terpadu (Budget + Forecast + Realisasi)',
+              'Download & upload unified Excel form (Budget + Forecast + Realization)'
+            )}
           >
-            <Upload className="w-4 h-4 text-red-600" />
-            <span>Bulk Upload CSV</span>
+            <FileSpreadsheet className="w-4 h-4 text-red-600 dark:text-red-400" />
+            <span>{tr('Upload Excel Terpadu (.xlsx)', 'Unified Excel Upload (.xlsx)')}</span>
           </button>
 
           <button
@@ -286,7 +298,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs shadow-md shadow-red-600/30 transition-all cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
-            <span>Tambah Data Baru</span>
+            <span>{tr('Tambah Data Baru', 'Add New Record')}</span>
           </button>
         </div>
       </div>
@@ -680,16 +692,20 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
         </div>
       )}
 
-      {/* Interactive Bulk Upload CSV Modal with Pre-Validation & Header Mapper */}
+      {/* Interactive Unified Excel & CSV Upload Modal */}
       <BulkUploadModal
         isOpen={isBulkUploadOpen}
         onClose={() => setIsBulkUploadOpen(false)}
-        defaultTarget={type}
+        defaultTarget={bulkUploadDefaultTarget}
         costCenters={costCenters}
         masterItems={masterItems}
+        budget={budget}
+        forecast={forecast}
+        realization={realization}
         onBatchAddBudget={onBatchAddBudget}
         onBatchAddForecast={onBatchAddForecast}
         onBatchAddRealization={onBatchAddRealization}
+        onUnifiedBatchImport={onUnifiedBatchImport}
         darkMode={darkMode}
       />
 

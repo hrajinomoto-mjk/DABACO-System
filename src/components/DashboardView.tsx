@@ -800,10 +800,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     ? 'border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/50'
                     : 'border-indigo-200 bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100'
                 }`}
-                title="Bulk upload data finansial via CSV (Ctrl+U)"
+                title="Form upload Excel terpadu Budget, Forecast & Realisasi (.xlsx / .csv) (Ctrl+U)"
               >
                 <Upload className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                <span>Bulk Upload</span>
+                <span>Upload Excel</span>
                 {isAltPressed && (
                   <span className="px-1 py-0.2 rounded bg-amber-400 text-slate-950 font-mono font-black text-[9px] shadow-sm ml-0.5 animate-bounce">
                     Ctrl+U

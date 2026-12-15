@@ -84,7 +84,9 @@ import {
   BankingAccount,
   BankTransaction,
   UserSession,
-  UserAccount
+  UserAccount,
+  ImportWriteMode,
+  UnifiedImportPayload
 } from './types';
 
 // Helper to safely load persistent database records from local storage with initial fallback
@@ -958,20 +960,115 @@ export default function App() {
     showToast('Data Budget Plan berhasil dihapus.');
   };
 
-  const handleBatchAddBudget = (records: Omit<BudgetRecord, 'id'>[], mode: 'append' | 'overwrite' = 'append') => {
+  const applyMonthlyBatch = <T extends { id: string; year: number; month: string; costCenter: string; item: string; amount: number }>(
+    existing: T[],
+    records: Omit<T, 'id'>[],
+    mode: ImportWriteMode,
+    idPrefix: string
+  ): T[] => {
     const timestamp = Date.now();
-    const newRecords: BudgetRecord[] = records.map((r, idx) => ({
-      ...r,
-      id: `b-bulk-${timestamp}-${idx}`
-    }));
-    const nextBudget = mode === 'overwrite' ? newRecords : [...newRecords, ...budget];
+    if (mode === 'overwrite') {
+      return records.map((r, idx) => ({ ...r, id: `${idPrefix}-bulk-${timestamp}-${idx}` } as T));
+    }
+    if (mode === 'append') {
+      const added = records.map((r, idx) => ({ ...r, id: `${idPrefix}-bulk-${timestamp}-${idx}` } as T));
+      return [...added, ...existing];
+    }
+    // Smart Upsert: match by year + month + costCenter + item
+    const next = [...existing];
+    const indexMap = new Map<string, number>();
+    next.forEach((rec, idx) => {
+      const key = `${rec.year}|${rec.month.toLowerCase()}|${rec.costCenter.trim().toUpperCase()}|${rec.item.trim().toUpperCase()}`;
+      if (!indexMap.has(key)) indexMap.set(key, idx);
+    });
+    const toPrepend: T[] = [];
+    records.forEach((rec, idx) => {
+      const key = `${rec.year}|${rec.month.toLowerCase()}|${rec.costCenter.trim().toUpperCase()}|${rec.item.trim().toUpperCase()}`;
+      const matchIdx = indexMap.get(key);
+      if (matchIdx !== undefined) {
+        next[matchIdx] = { ...next[matchIdx], ...rec, amount: rec.amount };
+      } else {
+        const created = { ...rec, id: `${idPrefix}-bulk-${timestamp}-${idx}` } as T;
+        indexMap.set(key, -1);
+        toPrepend.push(created);
+      }
+    });
+    return [...toPrepend, ...next];
+  };
+
+  const applyRealizationBatch = (
+    existing: RealizationRecord[],
+    records: Omit<RealizationRecord, 'id'>[],
+    mode: ImportWriteMode
+  ): RealizationRecord[] => {
+    const timestamp = Date.now();
+    if (mode === 'overwrite') {
+      return records.map((r, idx) => ({ ...r, id: `r-bulk-${timestamp}-${idx}` }));
+    }
+    if (mode === 'append') {
+      const added = records.map((r, idx) => ({ ...r, id: `r-bulk-${timestamp}-${idx}` }));
+      return [...added, ...existing];
+    }
+    // Smart Upsert for Realization: match by exact date+CC+Item first, or single monthly line if period has 1 existing record
+    const next = [...existing];
+    const usedIndices = new Set<number>();
+    const periodCounts = new Map<string, number>();
+    next.forEach(r => {
+      const pk = `${r.year}|${r.month.toLowerCase()}|${r.costCenter.trim().toUpperCase()}|${r.item.trim().toUpperCase()}`;
+      periodCounts.set(pk, (periodCounts.get(pk) || 0) + 1);
+    });
+
+    const toPrepend: RealizationRecord[] = [];
+    records.forEach((rec, idx) => {
+      const ccKey = rec.costCenter.trim().toUpperCase();
+      const itemKey = rec.item.trim().toUpperCase();
+      // 1. Exact date + CC + Item
+      let matchIdx = next.findIndex(
+        (ex, i) =>
+          !usedIndices.has(i) &&
+          ex.tanggal === rec.tanggal &&
+          ex.costCenter.trim().toUpperCase() === ccKey &&
+          ex.item.trim().toUpperCase() === itemKey
+      );
+      // 2. Single monthly realization fallback
+      if (matchIdx < 0) {
+        const pk = `${rec.year}|${rec.month.toLowerCase()}|${ccKey}|${itemKey}`;
+        if (periodCounts.get(pk) === 1) {
+          matchIdx = next.findIndex(
+            (ex, i) =>
+              !usedIndices.has(i) &&
+              ex.year === rec.year &&
+              ex.month.toLowerCase() === rec.month.toLowerCase() &&
+              ex.costCenter.trim().toUpperCase() === ccKey &&
+              ex.item.trim().toUpperCase() === itemKey
+          );
+        }
+      }
+
+      if (matchIdx >= 0) {
+        usedIndices.add(matchIdx);
+        next[matchIdx] = {
+          ...next[matchIdx],
+          ...rec,
+          keterangan: rec.keterangan || next[matchIdx].keterangan
+        };
+      } else {
+        toPrepend.push({ ...rec, id: `r-bulk-${timestamp}-${idx}` });
+      }
+    });
+    return [...toPrepend, ...next];
+  };
+
+  const handleBatchAddBudget = (records: Omit<BudgetRecord, 'id'>[], mode: ImportWriteMode = 'append') => {
+    const nextBudget = applyMonthlyBatch(budget, records, mode, 'b');
     setBudget(nextBudget);
+    const supaMode: 'append' | 'overwrite' = mode === 'overwrite' ? 'overwrite' : 'append';
     if (isConfigValid(supabaseConfig)) {
       void pushDatabaseToSupabase(
         { costCenters, masterItems, budget: nextBudget, forecast, realization },
         supabaseConfig,
         undefined,
-        { mode, tables: { budget: true, costCenters: true, masterItems: true, forecast: false, realization: false } }
+        { mode: supaMode, tables: { budget: true, costCenters: true, masterItems: true, forecast: false, realization: false } }
       ).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
@@ -981,6 +1078,8 @@ export default function App() {
     }
     if (mode === 'overwrite') {
       showToast(`Berhasil menimpa seluruh data Budget Plan dengan ${records.length} baris baru!`);
+    } else if (mode === 'upsert') {
+      showToast(`Berhasil memperbarui & menyinkronkan ${records.length} data Budget Plan!`);
     } else {
       showToast(`Berhasil menambahkan ${records.length} data Budget Plan baru!`);
     }
@@ -1032,20 +1131,16 @@ export default function App() {
     showToast('Data Forecast berhasil dihapus.');
   };
 
-  const handleBatchAddForecast = (records: Omit<ForecastRecord, 'id'>[], mode: 'append' | 'overwrite' = 'append') => {
-    const timestamp = Date.now();
-    const newRecords: ForecastRecord[] = records.map((r, idx) => ({
-      ...r,
-      id: `f-bulk-${timestamp}-${idx}`
-    }));
-    const nextForecast = mode === 'overwrite' ? newRecords : [...newRecords, ...forecast];
+  const handleBatchAddForecast = (records: Omit<ForecastRecord, 'id'>[], mode: ImportWriteMode = 'append') => {
+    const nextForecast = applyMonthlyBatch(forecast, records, mode, 'f');
     setForecast(nextForecast);
+    const supaMode: 'append' | 'overwrite' = mode === 'overwrite' ? 'overwrite' : 'append';
     if (isConfigValid(supabaseConfig)) {
       void pushDatabaseToSupabase(
         { costCenters, masterItems, budget, forecast: nextForecast, realization },
         supabaseConfig,
         undefined,
-        { mode, tables: { forecast: true, costCenters: true, masterItems: true, budget: false, realization: false } }
+        { mode: supaMode, tables: { forecast: true, costCenters: true, masterItems: true, budget: false, realization: false } }
       ).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
@@ -1055,6 +1150,8 @@ export default function App() {
     }
     if (mode === 'overwrite') {
       showToast(`Berhasil menimpa seluruh data Forecast dengan ${records.length} baris baru!`);
+    } else if (mode === 'upsert') {
+      showToast(`Berhasil memperbarui & menyinkronkan ${records.length} data Forecast!`);
     } else {
       showToast(`Berhasil menambahkan ${records.length} data Forecast baru!`);
     }
@@ -1123,20 +1220,16 @@ export default function App() {
     showToast('Data Realisasi Aktual berhasil dihapus.');
   };
 
-  const handleBatchAddRealization = (records: Omit<RealizationRecord, 'id'>[], mode: 'append' | 'overwrite' = 'append') => {
-    const timestamp = Date.now();
-    const newRecords: RealizationRecord[] = records.map((r, idx) => ({
-      ...r,
-      id: `r-bulk-${timestamp}-${idx}`
-    }));
-    const nextRealization = mode === 'overwrite' ? newRecords : [...newRecords, ...realization];
+  const handleBatchAddRealization = (records: Omit<RealizationRecord, 'id'>[], mode: ImportWriteMode = 'append') => {
+    const nextRealization = applyRealizationBatch(realization, records, mode);
     setRealization(nextRealization);
+    const supaMode: 'append' | 'overwrite' = mode === 'overwrite' ? 'overwrite' : 'append';
     if (isConfigValid(supabaseConfig)) {
       void pushDatabaseToSupabase(
         { costCenters, masterItems, budget, forecast, realization: nextRealization },
         supabaseConfig,
         undefined,
-        { mode, tables: { realization: true, costCenters: true, masterItems: true, budget: false, forecast: false } }
+        { mode: supaMode, tables: { realization: true, costCenters: true, masterItems: true, budget: false, forecast: false } }
       ).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
@@ -1146,9 +1239,80 @@ export default function App() {
     }
     if (mode === 'overwrite') {
       showToast(`Berhasil menimpa seluruh data Realisasi dengan ${records.length} baris baru!`);
+    } else if (mode === 'upsert') {
+      showToast(`Berhasil memperbarui & menyinkronkan ${records.length} data Realisasi!`);
     } else {
       showToast(`Berhasil menambahkan ${records.length} data Realisasi baru!`);
     }
+  };
+
+  const handleUnifiedBatchImport = (payload: UnifiedImportPayload, mode: ImportWriteMode = 'upsert') => {
+    const nextBudget = payload.includedTargets.budget
+      ? applyMonthlyBatch(budget, payload.budget, mode, 'b')
+      : budget;
+    const nextForecast = payload.includedTargets.forecast
+      ? applyMonthlyBatch(forecast, payload.forecast, mode, 'f')
+      : forecast;
+    const nextRealization = payload.includedTargets.realization
+      ? applyRealizationBatch(realization, payload.realization, mode)
+      : realization;
+
+    // Auto-sync any new Cost Centers & Master Items discovered in the Excel upload
+    const { updatedMasterItems, updatedCostCenters } = extractAndSyncMasterData(
+      nextBudget,
+      nextForecast,
+      nextRealization,
+      masterItems,
+      costCenters
+    );
+
+    const enrichedItems = updatedMasterItems.map(it => {
+      const providedName = payload.optionalItemNames[it.code.toUpperCase()];
+      if (providedName && (!it.name || it.name === it.code)) {
+        return { ...it, name: providedName };
+      }
+      return it;
+    });
+
+    setBudget(nextBudget);
+    setForecast(nextForecast);
+    setRealization(nextRealization);
+    setMasterItems(enrichedItems);
+    setCostCenters(updatedCostCenters);
+
+    if (isConfigValid(supabaseConfig)) {
+      const supaMode: 'append' | 'overwrite' = mode === 'overwrite' ? 'overwrite' : 'append';
+      void pushDatabaseToSupabase(
+        {
+          costCenters: updatedCostCenters,
+          masterItems: enrichedItems,
+          budget: nextBudget,
+          forecast: nextForecast,
+          realization: nextRealization
+        },
+        supabaseConfig,
+        undefined,
+        {
+          mode: supaMode,
+          tables: {
+            costCenters: true,
+            masterItems: true,
+            budget: payload.includedTargets.budget,
+            forecast: payload.includedTargets.forecast,
+            realization: payload.includedTargets.realization
+          }
+        }
+      ).then(res => {
+        if (res.success) {
+          setDbSyncStatus('connected');
+          stampLastSyncNow();
+        }
+      });
+    }
+
+    showToast(
+      `Update Excel Terpadu selesai: ${payload.budget.length} Budget, ${payload.forecast.length} Forecast, ${payload.realization.length} Realisasi tersimpan!`
+    );
   };
 
   // Local Database Overwrite and Merge Handlers for Database Management Console
@@ -1896,6 +2060,7 @@ export default function App() {
                   onEditRealization={handleEditRealization}
                   onDeleteRealization={handleDeleteRealization}
                   onBatchAddRealization={handleBatchAddRealization}
+                  onUnifiedBatchImport={handleUnifiedBatchImport}
                   onResetDatabase={handleResetDatabaseToDefault}
                   onExportBackup={handleExportDatabaseBackup}
                   onPushToSupabase={() => handlePushDataToSupabase()}
@@ -2040,16 +2205,20 @@ export default function App() {
             defaultRecipient={emailSetting.recipients[0] || 'paajinomoto@gmail.com'}
           />
 
-          {/* Global Bulk Upload CSV Modal */}
+          {/* Global Unified Excel & CSV Upload Modal */}
           <BulkUploadModal
             isOpen={showBulkUploadModal}
             onClose={() => setShowBulkUploadModal(false)}
-            defaultTarget={activeTab === 'forecast' ? 'forecast' : activeTab === 'realization' ? 'realization' : 'budget'}
+            defaultTarget="unified"
             costCenters={costCenters}
             masterItems={masterItems}
+            budget={budget}
+            forecast={forecast}
+            realization={realization}
             onBatchAddBudget={handleBatchAddBudget}
             onBatchAddForecast={handleBatchAddForecast}
             onBatchAddRealization={handleBatchAddRealization}
+            onUnifiedBatchImport={handleUnifiedBatchImport}
             darkMode={darkMode}
           />
         </div>
