@@ -43,103 +43,103 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
  */
 const RAW_ENTERPRISE_DICTIONARY: Array<[string, string]> = [
   // =========================================================
-  // 0. REDESIGNED EXECUTIVE DASHBOARD COCKPIT PHRASES
+  // 0. MAIN DASHBOARD & GENERAL FINANCIAL PHRASES
   // =========================================================
   [
-    'Unit cost center dengan disiplin penyerapan biaya paling optimal terhadap budget',
-    'Cost center units with the strongest budget absorption discipline'
+    'Unit bagian dengan penggunaan dana paling hemat terhadap batas anggaran',
+    'Departments with the best savings against their budget limits'
   ],
   [
-    'Komparasi Actual Spending vs Forecasted Budget',
-    'Actual Spending vs Forecasted Budget Comparison'
+    'Perbandingan Pengeluaran Aktual vs Proyeksi Anggaran',
+    'Actual Spending vs Forecast Comparison'
   ],
   [
-    'Indikator performa cost discipline terhadap plafon budget FY',
-    'Cost discipline performance indicator against annual budget ceiling FY'
+    'Perbandingan pengeluaran aktual terhadap batas anggaran Tahun Fiskal',
+    'Actual spending compared against Fiscal Year budget limits'
   ],
   [
-    'Belum ada realisasi pengeluaran pada periode ini.',
-    'No actual expenditures recorded for this period yet.'
+    'Belum ada pengeluaran yang tercatat pada periode ini.',
+    'No actual spending recorded for this period.'
   ],
   [
-    'Penyerapan Terbesar (Top Cost Center)',
-    'Highest Absorption (Top Cost Center)'
+    'Pengeluaran Terbesar',
+    'Highest Spending Department'
   ],
   [
-    'Progres Penyerapan terhadap Forecast',
-    'Absorption Progress vs Forecast'
+    'Pemakaian Dana vs Proyeksi',
+    'Spending vs Forecast'
   ],
   [
-    'Kokpit Serapan & Saldo Anggaran',
-    'Absorption & Balance Cockpit'
+    'Pemakaian & Sisa Anggaran',
+    'Budget Usage & Balance'
   ],
   [
-    'Arahkan kursor ke titik grafik untuk rincian',
+    'Arahkan kursor ke titik grafik untuk melihat detail',
     'Hover over chart points for details'
   ],
   [
-    'Peringatan Ambang Batas Anggaran Terdeteksi',
-    'Budget Threshold Warning Detected'
+    'Peringatan Batas Anggaran Terdeteksi',
+    'Budget Limit Warning Detected'
   ],
   [
-    'dari total plafon budget tahunan',
-    'of total annual budget ceiling'
+    'dari total anggaran tahunan',
+    'of total annual budget'
   ],
   [
-    'Ritme Bulanan (Apr – Mar)',
-    'Monthly Cadence (Apr – Mar)'
+    'Grafik Bulanan (Apr – Mar)',
+    'Monthly Activity (Apr – Mar)'
   ],
   [
-    'Ringkasan Keuangan FY',
-    'Financial Summary FY'
+    'Ringkasan Tahun Fiskal',
+    'Fiscal Year Overview'
   ],
   [
-    'Cost Center Terukur',
-    'Measured Cost Centers'
+    'Bagian Terdata',
+    'Departments Tracked'
   ],
   [
-    'Total Terdistribusi',
-    'Total Distributed'
+    'Total Keseluruhan',
+    'Total Spending'
   ],
   [
-    'Konsolidasi Pabrik',
-    'Factory Consolidated'
+    'Semua Bagian',
+    'All Departments'
   ],
   [
-    'Serapan Rata-Rata',
-    'Average Absorption'
+    'Rata-Rata Pemakaian',
+    'Average Usage'
   ],
   [
-    'Melebihi Forecast',
-    'Exceeds Forecast'
+    'Melebihi Proyeksi',
+    'Over Forecast'
   ],
   [
-    'Surplus Aman',
-    'Safe Surplus'
+    'Masih Tersedia',
+    'Available Balance'
   ],
   [
-    'Defisit Kas',
-    'Cash Deficit'
+    'Kekurangan Dana',
+    'Budget Deficit'
   ],
   [
-    '12 Bulan (FY)',
-    '12 Months (FY)'
+    '12 Bulan (1 Tahun)',
+    '12 Months (Full Year)'
   ],
   [
-    '6 Bulan',
-    '6 Months'
+    '6 Bulan Terakhir',
+    'Last 6 Months'
   ],
   [
-    'Pos Item',
-    'Line Items'
+    'Item Anggaran',
+    'Budget Items'
   ],
   [
-    'Waspada',
-    'Warning'
+    'Mendekati Batas',
+    'Near Limit'
   ],
   [
-    'Sehat',
-    'Healthy'
+    'Terkendali',
+    'On Track'
   ],
 
   // =========================================================

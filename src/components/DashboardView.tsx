@@ -76,9 +76,10 @@ interface CustomTooltipProps {
   payload?: any[];
   label?: string;
   darkMode?: boolean;
+  tr: (idText: string, enText: string) => string;
 }
 
-const CustomTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload, darkMode }) => {
+const CustomTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload, darkMode, tr }) => {
   if (!active || !payload || !payload.length) return null;
   const data = payload[0]?.payload;
   if (!data) return null;
@@ -97,7 +98,7 @@ const CustomTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload, dar
     >
       <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900 dark:text-white">
-          <span>{data.fullName || `Bulan ${data.month}`}</span>
+          <span>{data.fullName || `${tr('Bulan', 'Month')} ${data.month}`}</span>
         </div>
         <span
           className={`text-[10.5px] font-bold ${
@@ -109,10 +110,10 @@ const CustomTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload, dar
           }`}
         >
           {data.actualSpending === 0
-            ? 'Belum Ada Realisasi'
+            ? tr('Belum Ada Pengeluaran', 'No Spending Yet')
             : isOver
-            ? `Over (+${formatIDR(varianceAmt)})`
-            : `Hemat (-${formatIDR(varianceAmt)})`}
+            ? `${tr('Melebihi', 'Over')} (+${formatIDR(varianceAmt)})`
+            : `${tr('Hemat', 'Saved')} (-${formatIDR(varianceAmt)})`}
         </span>
       </div>
 
@@ -120,7 +121,7 @@ const CustomTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload, dar
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            Actual Spending
+            {tr('Pengeluaran Aktual', 'Actual Spending')}
           </span>
           <span className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
             {formatIDR(data.actualSpending)}
@@ -130,7 +131,7 @@ const CustomTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload, dar
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
             <span className="w-2 h-2 rounded-full bg-amber-500" />
-            Forecasted Budget
+            {tr('Proyeksi Anggaran', 'Forecast')}
           </span>
           <span className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400">
             {formatIDR(data.forecastedBudget)}
@@ -140,7 +141,7 @@ const CustomTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload, dar
         <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
             <span className="w-2 h-2 rounded-full bg-blue-500" />
-            Planned Budget
+            {tr('Rencana Anggaran', 'Budget Plan')}
           </span>
           <span className="font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400">
             {formatIDR(data.plannedBudget)}
@@ -148,7 +149,7 @@ const CustomTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload, dar
         </div>
 
         <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px]">
-          <span className="text-slate-500 dark:text-slate-400 font-medium">Rasio Penyerapan</span>
+          <span className="text-slate-500 dark:text-slate-400 font-medium">{tr('Tingkat Pemakaian', 'Usage Rate')}</span>
           <span
             className={`font-mono tabular-nums font-bold ${
               data.absorptionRate > 100
@@ -156,7 +157,7 @@ const CustomTrendTooltip: React.FC<CustomTooltipProps> = ({ active, payload, dar
                 : 'text-emerald-600 dark:text-emerald-400'
             }`}
           >
-            {data.absorptionRate.toFixed(1)}% dari forecast
+            {data.absorptionRate.toFixed(1)}% {tr('dari proyeksi', 'of forecast')}
           </span>
         </div>
       </div>
@@ -627,8 +628,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setConfirmDownloadState({
       isOpen: true,
       type: 'pdf',
-      fileName: `Dossier_Eksekutif_DABACO_FY${selectedFY}_${selectedCostCenter}.pdf`,
-      description: `Dossier Laporan Keuangan Eksekutif PT Ajinomoto Indonesia untuk FY ${selectedFY} (${selectedCostCenter === 'ALL' ? 'Semua Cost Center Pabrik' : selectedCostCenter}).`,
+      fileName: `Laporan_Anggaran_DABACO_FY${selectedFY}_${selectedCostCenter}.pdf`,
+      description: tr(
+        `Laporan Ringkasan Anggaran PT Ajinomoto Indonesia untuk Tahun Fiskal ${selectedFY} (${selectedCostCenter === 'ALL' ? 'Semua Bagian Pabrik' : selectedCostCenter}).`,
+        `PT Ajinomoto Indonesia Budget Summary Report for Fiscal Year ${selectedFY} (${selectedCostCenter === 'ALL' ? 'All Factory Departments' : selectedCostCenter}).`
+      ),
       count: itemSummaries.length
     });
   };
@@ -638,7 +642,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       isOpen: true,
       type: 'csv',
       fileName: `dabaco_data_export_${new Date().toISOString().slice(0, 10)}.csv`,
-      description: 'Ekspor seluruh data transaksi anggaran (Budget Plan, Forecast, Realisasi) ke dalam format spreadsheet CSV.',
+      description: tr(
+        'Ekspor seluruh data anggaran (Rencana, Proyeksi, dan Pengeluaran) ke dalam format file CSV.',
+        'Export all budget records (Budget Plan, Forecast, and Actual Spending) to a CSV spreadsheet file.'
+      ),
       count: budget.length + forecast.length + realization.length
     });
   };
@@ -651,7 +658,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return matchingRealizations.map(r => `${r.tanggal} (${formatIDR(r.amount)}): ${r.keterangan}`);
   };
 
-  // Radial gauge arc math for Hero Cockpit
+  // Radial gauge arc math
   const gaugeRadius = 46;
   const gaugeCircumference = 2 * Math.PI * gaugeRadius;
   const clampedGaugePct = Math.min(Math.max(usagePct, 0), 100);
@@ -659,7 +666,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const gaugeStrokeColor = usagePct > 100 ? '#e11d48' : usagePct > 85 ? '#d97706' : '#10b981';
 
   return (
-    <div className="space-y-5 pb-12">
+    <>
+    <div data-i18n-native="true" className="space-y-5 pb-12">
       {/* 1. ARCHITECTURAL COMMAND & FILTER RIBBON */}
       <motion.div
         initial={{ opacity: 0, y: -8 }}
@@ -669,11 +677,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           darkMode ? 'shadow-sm' : 'shadow-2xs'
         }`}
       >
-        {/* Left: Scope Filters & Unboxed Period Metadata */}
+        {/* Left: Scope Filters & Period Info */}
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2">
             <label htmlFor="dashboardCostCenterFilter" className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
-              {tr('Cost Center', 'Cost Center')}
+              {tr('Bagian', 'Department')}
             </label>
             <select
               id="dashboardCostCenterFilter"
@@ -685,7 +693,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   : 'bg-slate-50 border-slate-200 text-slate-900'
               }`}
             >
-              <option value="ALL">Semua Cost Center (Consolidated)</option>
+              <option value="ALL">{tr('Semua Bagian (Gabungan)', 'All Departments (Combined)')}</option>
               {costCenters.map(cc => (
                 <option key={cc.code} value={cc.code}>
                   {cc.code} - {cc.name}
@@ -715,9 +723,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <span className="hidden 2xl:inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium pl-1">
-            <span>{tr('Siklus Apr – Mar (+1)', 'Cycle Apr – Mar (+1)')}</span>
+            <span>{tr('Periode Apr – Mar (+1)', 'Cycle Apr – Mar (+1)')}</span>
             <span aria-hidden="true">&middot;</span>
-            <span>{itemSummaries.length} {tr('Pos Aktif', 'Active Items')}</span>
+            <span>{itemSummaries.length} {tr('Item Aktif', 'Active Items')}</span>
           </span>
         </div>
 
@@ -731,10 +739,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ? 'border-slate-700 hover:bg-slate-800 text-slate-200'
                 : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
             }`}
-            title="Refresh & Sinkronisasi (Ctrl+S)"
+            title={tr('Muat Ulang & Sinkronisasi (Ctrl+S)', 'Refresh & Sync (Ctrl+S)')}
           >
             <RefreshCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>Refresh</span>
+            <span>{tr('Muat Ulang', 'Refresh')}</span>
             {isAltPressed && (
               <span className="px-1 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[9px]">^S</span>
             )}
@@ -749,10 +757,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   ? 'border-slate-700 hover:bg-slate-800 text-indigo-300'
                   : 'border-slate-200 bg-white hover:bg-slate-50 text-indigo-700'
               }`}
-              title="Form upload Excel terpadu Budget, Forecast & Realisasi (.xlsx / .csv) (Ctrl+U)"
+              title={tr('Unggah file Excel Anggaran, Proyeksi & Realisasi (.xlsx / .csv) (Ctrl+U)', 'Upload Excel Budget, Forecast & Actuals (.xlsx / .csv) (Ctrl+U)')}
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>Upload Excel</span>
+              <span>{tr('Unggah Excel', 'Upload Excel')}</span>
               {isAltPressed && (
                 <span className="px-1 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[9px]">^U</span>
               )}
@@ -769,7 +777,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <span>{tr('Ekspor CSV', 'Export CSV')}</span>
           </button>
 
           {onGoToExecutiveReport && (
@@ -781,10 +789,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   ? 'border-slate-700 hover:bg-slate-800 text-amber-300'
                   : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-800'
               }`}
-              title="Buka Laporan Strategis Top Management (Alt+2)"
+              title={tr('Buka Halaman Ringkasan & Laporan (Alt+2)', 'Open Overview & Reports (Alt+2)')}
             >
               <Award className="w-3.5 h-3.5 text-amber-500" />
-              <span>Top Management</span>
+              <span>{tr('Laporan Direksi', 'Executive Report')}</span>
               {isAltPressed && (
                 <span className="px-1 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[9px]">Alt+2</span>
               )}
@@ -795,10 +803,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="button"
             onClick={() => setShowPdfModal(true)}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-xl dabaco-nav-active text-white border transition-all cursor-pointer whitespace-nowrap shrink-0 hover:brightness-110"
-            title="Generate Executive PDF Report (Ctrl+P)"
+            title={tr('Buat Laporan PDF (Ctrl+P)', 'Export PDF Report (Ctrl+P)')}
           >
             <FileDown className="w-3.5 h-3.5" />
-            <span>Executive PDF</span>
+            <span>{tr('Cetak PDF', 'Export PDF')}</span>
             {isAltPressed && (
               <span className="px-1 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[9px]">^P</span>
             )}
@@ -824,17 +832,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <div>
               <p className="font-bold text-sm text-rose-700 dark:text-rose-400">
-                Peringatan Ambang Batas Anggaran Terdeteksi
+                {tr('Peringatan Batas Anggaran Terdeteksi', 'Budget Limit Warning Detected')}
               </p>
               <p className="text-slate-700 dark:text-slate-200 mt-0.5 leading-relaxed text-xs">
                 {overBudgetItems.length > 0 && (
                   <span className="mr-2">
-                    <b className="text-rose-700 dark:text-rose-300 font-bold">{overBudgetItems.length} Pos Item Over Budget</b>: {overBudgetItems.map(i => i.item).join(', ')}.
+                    <b className="text-rose-700 dark:text-rose-300 font-bold">
+                      {overBudgetItems.length} {tr('Item Melebihi Anggaran', 'Items Over Budget')}
+                    </b>: {overBudgetItems.map(i => i.item).join(', ')}.
                   </span>
                 )}
                 {warningItems.length > 0 && (
                   <span>
-                    <b className="text-amber-700 dark:text-amber-300 font-bold">{warningItems.length} Pos Item Mendekati Batas (&gt;85%)</b>: {warningItems.map(i => i.item).join(', ')}.
+                    <b className="text-amber-700 dark:text-amber-300 font-bold">
+                      {warningItems.length} {tr('Item Mendekati Batas (>85%)', 'Items Near Limit (>85%)')}
+                    </b>: {warningItems.map(i => i.item).join(', ')}.
                   </span>
                 )}
               </p>
@@ -847,14 +859,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             className="self-start md:self-center shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
           >
             <Mail className="w-3.5 h-3.5" />
-            <span>Kirim Notifikasi Email Otomatis</span>
+            <span>{tr('Kirim Peringatan via Email', 'Send Email Alert')}</span>
           </button>
         </motion.div>
       )}
 
-      {/* 2. ROW 1: ASYMMETRIC BENTO HERO COCKPIT (5 COLS) + EFFICIENCY LEADERBOARD (7 COLS) */}
+      {/* 2. ROW 1: ASYMMETRIC BENTO SUMMARY (5 COLS) + EFFICIENCY LEADERBOARD (7 COLS) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        {/* LEFT 5 COLS: Executive Absorption & Balance Focal Cockpit */}
+        {/* LEFT 5 COLS: Budget Usage & Balance Summary */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -867,25 +879,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Ringkasan Keuangan FY {selectedFY} &middot; {selectedCostCenter === 'ALL' ? 'Konsolidasi Pabrik' : selectedCostCenter}
+                {tr('Ringkasan Tahun Fiskal', 'Fiscal Year Overview')} {selectedFY} &middot;{' '}
+                {selectedCostCenter === 'ALL' ? tr('Semua Bagian', 'All Departments') : selectedCostCenter}
               </p>
               <h2 className={`font-display text-lg font-bold mt-0.5 ${darkMode ? 'text-white' : 'text-slate-950'}`}>
-                Kokpit Serapan & Saldo Anggaran
+                {tr('Pemakaian & Sisa Anggaran', 'Budget Usage & Balance')}
               </h2>
             </div>
 
             <div className="inline-flex items-center gap-1.5 text-xs font-bold shrink-0">
               {usagePct > 100 ? (
                 <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5" /> Over Limit
+                  <AlertTriangle className="w-3.5 h-3.5" /> {tr('Melebihi Batas', 'Over Budget')}
                 </span>
               ) : usagePct > 85 ? (
                 <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5" /> Waspada
+                  <AlertTriangle className="w-3.5 h-3.5" /> {tr('Mendekati Batas', 'Near Limit')}
                 </span>
               ) : (
                 <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Sehat
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {tr('Terkendali', 'On Track')}
                 </span>
               )}
             </div>
@@ -896,7 +909,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
                 <ReceiptText className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Realisasi Kas Aktual</span>
+                <span>{tr('Total Pengeluaran Aktual', 'Total Actual Spending')}</span>
               </div>
               <div
                 className={`font-display font-extrabold tracking-tight tabular-nums leading-tight truncate ${
@@ -911,7 +924,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="font-mono tabular-nums font-bold text-slate-700 dark:text-slate-200">
                   {actualRatioToBudget.toFixed(1)}%
                 </span>{' '}
-                dari total plafon budget tahunan
+                {tr('dari total anggaran tahunan', 'of total annual budget')}
               </p>
             </div>
 
@@ -944,7 +957,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {usagePct.toFixed(1)}%
                 </span>
                 <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-1">
-                  vs Forecast
+                  {tr('dari Proyeksi', 'of Forecast')}
                 </span>
               </div>
             </div>
@@ -953,7 +966,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Segmented Proportionality Strip */}
           <div className="space-y-1.5 mb-5">
             <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <span>Progres Penyerapan terhadap Forecast</span>
+              <span>{tr('Pemakaian Dana vs Proyeksi', 'Spending vs Forecast')}</span>
               <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
                 {formatCompactIDR(totalActual)} / {formatCompactIDR(totalForecast)}
               </span>
@@ -969,29 +982,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Bottom Triad: Budget Plafon | Forecast | Sisa Saldo (Hairline Divided, Un-nested) */}
+          {/* Bottom Triad: Budget Plan | Forecast | Remaining Budget */}
           <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
             <div className="sm:pr-3">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <Wallet className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                <span>Total Budget</span>
+                <span>{tr('Total Anggaran', 'Total Budget')}</span>
               </div>
               <div className={`font-mono tabular-nums font-bold text-sm mt-1 truncate ${darkMode ? 'text-white' : 'text-slate-950'}`} title={formatIDR(totalBudget)}>
                 {formatIDR(totalBudget)}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">100% Plafon</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{tr('100% Batas Awal', '100% Annual Limit')}</p>
             </div>
 
             <div className="sm:px-3">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <TrendingUp className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span>Total Forecast</span>
+                <span>{tr('Total Proyeksi', 'Total Forecast')}</span>
               </div>
               <div className={`font-mono tabular-nums font-bold text-sm mt-1 truncate ${darkMode ? 'text-white' : 'text-slate-950'}`} title={formatIDR(totalForecast)}>
                 {formatIDR(totalForecast)}
               </div>
               <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold font-mono tabular-nums mt-0.5">
-                {forecastRatioToBudget.toFixed(1)}% Budget
+                {forecastRatioToBudget.toFixed(1)}% {tr('dari Anggaran', 'of Budget')}
               </p>
             </div>
 
@@ -1002,7 +1015,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ) : (
                   <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                 )}
-                <span>{forecastBalance >= 0 ? 'Sisa Saldo' : 'Defisit Kas'}</span>
+                <span>{forecastBalance >= 0 ? tr('Sisa Anggaran', 'Remaining Budget') : tr('Kekurangan Dana', 'Budget Deficit')}</span>
               </div>
               <div
                 className={`font-mono tabular-nums font-bold text-sm mt-1 truncate ${
@@ -1013,13 +1026,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {forecastBalance >= 0 ? '+' : '-'}{formatIDR(Math.abs(forecastBalance))}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {forecastBalance >= 0 ? 'Surplus Aman' : 'Melebihi Forecast'}
+                {forecastBalance >= 0 ? tr('Masih Tersedia', 'Available Balance') : tr('Melebihi Proyeksi', 'Over Forecast')}
               </p>
             </div>
           </div>
         </motion.div>
 
-        {/* RIGHT 7 COLS: Departmental Efficiency Ranking (Clean Hairline Leaderboard) */}
+        {/* RIGHT 7 COLS: Department Efficiency Ranking (Clean Hairline Leaderboard) */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1038,20 +1051,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className={`font-display text-lg font-bold ${darkMode ? 'text-white' : 'text-slate-950'}`}>
-                      Departmental Efficiency
+                      {tr('Efisiensi Antar Bagian', 'Department Efficiency')}
                     </h2>
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      &middot; Top 3 Paling Efisien
+                      &middot; {tr('3 Bagian Paling Hemat', 'Top 3 Most Efficient')}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Unit cost center dengan disiplin penyerapan biaya paling optimal terhadap budget
+                    {tr('Bagian dengan penggunaan dana paling hemat terhadap batas anggaran', 'Departments with the best savings against their budget limits')}
                   </p>
                 </div>
               </div>
 
               <div className="sm:text-right shrink-0">
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total Sisa Budget (Top 3)</p>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{tr('Total Penghematan (3 Teratas)', 'Total Savings (Top 3)')}</p>
                 <p className="font-mono tabular-nums text-base font-extrabold text-emerald-600 dark:text-emerald-400">
                   +{formatIDR(departmentalEfficiency.totalSavingsTop3)}
                 </p>
@@ -1117,7 +1130,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           />
                         </div>
                         <span className="font-mono tabular-nums text-[11px] font-bold text-slate-600 dark:text-slate-300 w-24 text-right shrink-0">
-                          {item.utilizationPct.toFixed(1)}% terpakai
+                          {item.utilizationPct.toFixed(1)}% {tr('terpakai', 'used')}
                         </span>
                       </div>
                     </div>
@@ -1125,15 +1138,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 })
               ) : (
                 <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-                  Belum ada data cost center dengan anggaran di periode ini.
+                  {tr('Belum ada data bagian yang memiliki anggaran di periode ini.', 'No departments with a budget found for this period.')}
                 </div>
               )}
             </div>
           </div>
 
           <div className="mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-            <span>Indikator performa cost discipline terhadap plafon budget FY {selectedFY}</span>
-            <span className="font-mono tabular-nums">{departmentalEfficiency.ranking.length} Cost Center Terukur</span>
+            <span>{tr(`Perbandingan pengeluaran aktual terhadap batas anggaran FY ${selectedFY}`, `Actual spending compared against FY ${selectedFY} budget limits`)}</span>
+            <span className="font-mono tabular-nums">{departmentalEfficiency.ranking.length} {tr('Bagian Terdata', 'Departments Tracked')}</span>
           </div>
         </motion.div>
       </div>
@@ -1154,10 +1167,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <h3 className={`font-display font-bold text-base sm:text-lg ${darkMode ? 'text-white' : 'text-slate-950'}`}>
-                  Tren Realisasi Anggaran Bulanan
+                  {tr('Grafik Pengeluaran Bulanan', 'Monthly Spending Trend')}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Komparasi Actual Spending vs Forecasted Budget &middot; Periode{' '}
+                  {tr('Perbandingan Pengeluaran Aktual dan Proyeksi', 'Actual Spending vs Forecast Comparison')} &middot; {tr('Periode', 'Period')}{' '}
                   <span className={`font-semibold ${darkMode ? 'text-slate-200' : 'text-slate-800'}`}>
                     {trendStats.periodLabel}
                   </span>
@@ -1178,7 +1191,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
-                  6 Bulan
+                  {tr('6 Bulan Terakhir', 'Last 6 Months')}
                 </button>
                 <button
                   type="button"
@@ -1189,7 +1202,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
-                  12 Bulan (FY)
+                  {tr('12 Bulan (1 Tahun)', '12 Months (Full Year)')}
                 </button>
               </div>
             </div>
@@ -1198,7 +1211,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 mb-4 border-y border-slate-200/80 dark:border-slate-800 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
               <div className="sm:pr-3">
                 <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  Actual ({trendRange})
+                  {tr('Pengeluaran', 'Actual')} ({trendRange})
                 </p>
                 <p className="font-mono tabular-nums text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 truncate mt-0.5">
                   {formatIDR(trendStats.totalActual)}
@@ -1206,7 +1219,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div className="sm:px-3">
                 <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  Forecast ({trendRange})
+                  {tr('Proyeksi', 'Forecast')} ({trendRange})
                 </p>
                 <p className="font-mono tabular-nums text-xs sm:text-sm font-bold text-amber-600 dark:text-amber-400 truncate mt-0.5">
                   {formatIDR(trendStats.totalForecast)}
@@ -1214,7 +1227,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div className="sm:px-3">
                 <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  Net Variance
+                  {tr('Selisih Biaya', 'Cost Variance')}
                 </p>
                 <p
                   className={`font-mono tabular-nums text-xs sm:text-sm font-bold truncate mt-0.5 ${
@@ -1226,7 +1239,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div className="sm:pl-3">
                 <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  Serapan Rata-Rata
+                  {tr('Rata-Rata Pemakaian', 'Average Usage')}
                 </p>
                 <p className={`font-mono tabular-nums text-xs sm:text-sm font-bold truncate mt-0.5 ${darkMode ? 'text-white' : 'text-slate-950'}`}>
                   {trendStats.avgAbsorption.toFixed(1)}%
@@ -1262,11 +1275,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     tickLine={false}
                     width={68}
                   />
-                  <RechartsTooltip content={<CustomTrendTooltip darkMode={darkMode} />} />
+                  <RechartsTooltip content={<CustomTrendTooltip darkMode={darkMode} tr={tr} />} />
                   <Area
                     type="monotone"
                     dataKey="actualSpending"
-                    name="Actual Spending (Realisasi)"
+                    name={tr('Pengeluaran Aktual', 'Actual Spending')}
                     stroke="#10b981"
                     strokeWidth={3}
                     fillOpacity={1}
@@ -1277,7 +1290,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <Line
                     type="monotone"
                     dataKey="forecastedBudget"
-                    name="Forecasted Budget"
+                    name={tr('Proyeksi Anggaran', 'Forecast')}
                     stroke="#f59e0b"
                     strokeWidth={2.5}
                     strokeDasharray="6 4"
@@ -1287,7 +1300,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <Line
                     type="monotone"
                     dataKey="plannedBudget"
-                    name="Planned Budget"
+                    name={tr('Rencana Anggaran', 'Budget Plan')}
                     stroke="#3b82f6"
                     strokeWidth={2}
                     strokeDasharray="3 3"
@@ -1303,22 +1316,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-4 flex-wrap">
               <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-                <span className="w-3 h-1 rounded-full bg-emerald-500" /> Actual Spending
+                <span className="w-3 h-1 rounded-full bg-emerald-500" /> {tr('Pengeluaran Aktual', 'Actual Spending')}
               </span>
               <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-                <span className="w-3 h-1 rounded-full bg-amber-500" /> Forecasted Budget
+                <span className="w-3 h-1 rounded-full bg-amber-500" /> {tr('Proyeksi Anggaran', 'Forecast')}
               </span>
               <span className="flex items-center gap-1.5 font-semibold text-slate-500 dark:text-slate-400">
-                <span className="w-3 h-1 rounded-full bg-blue-500" /> Planned Budget
+                <span className="w-3 h-1 rounded-full bg-blue-500" /> {tr('Rencana Anggaran', 'Budget Plan')}
               </span>
             </div>
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              Arahkan kursor ke titik grafik untuk rincian
+              {tr('Arahkan kursor ke titik grafik untuk melihat detail', 'Hover over chart points for details')}
             </span>
           </div>
         </motion.div>
 
-        {/* RIGHT 5 COLS: Top Cost Center Pulse + Cost Center Distribution */}
+        {/* RIGHT 5 COLS: Top Department Pulse + Spending Distribution */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1327,13 +1340,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             darkMode ? 'shadow-sm' : 'shadow-2xs'
           }`}
         >
-          {/* Top Half: Top Cost Center Monthly Pulse */}
+          {/* Top Half: Top Spending Department Monthly Activity */}
           <div>
             <div className="flex items-start justify-between gap-2 mb-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <Building className="w-3.5 h-3.5 dabaco-accent-text" />
-                  <span>Penyerapan Terbesar (Top Cost Center)</span>
+                  <span>{tr('Pengeluaran Terbesar', 'Highest Spending Department')}</span>
                 </p>
                 <h3 className={`font-display text-base font-bold truncate mt-0.5 ${darkMode ? 'text-white' : 'text-slate-950'}`} title={costCenterBreakdown.topCC}>
                   {costCenterBreakdown.topCC}
@@ -1345,7 +1358,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </p>
                 <p className="text-[10.5px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                   {totalActual > 0
-                    ? `${(((costCenterBreakdown.topCCAmount || 0) / totalActual) * 100).toFixed(1)}% total`
+                    ? `${(((costCenterBreakdown.topCCAmount || 0) / totalActual) * 100).toFixed(1)}% ${tr('dari total', 'of total')}`
                     : '0%'}
                 </p>
               </div>
@@ -1356,11 +1369,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="flex items-center justify-between text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mb-2">
                 <span className="flex items-center gap-1">
                   <BarChart3 className="w-3 h-3 dabaco-accent-text" />
-                  Ritme Bulanan (Apr – Mar)
+                  {tr('Grafik Bulanan (Apr – Mar)', 'Monthly Activity (Apr – Mar)')}
                 </span>
                 {costCenterBreakdown.topCCBudget > 0 && (
                   <span className="font-mono tabular-nums">
-                    {((costCenterBreakdown.topCCAmount / costCenterBreakdown.topCCBudget) * 100).toFixed(1)}% dari {formatCompactIDR(costCenterBreakdown.topCCBudget)}
+                    {((costCenterBreakdown.topCCAmount / costCenterBreakdown.topCCBudget) * 100).toFixed(1)}% {tr('dari', 'of')} {formatCompactIDR(costCenterBreakdown.topCCBudget)}
                   </span>
                 )}
               </div>
@@ -1395,21 +1408,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            {/* Bottom Half: Cost Center Share Distribution */}
+            {/* Bottom Half: Spending Distribution by Department */}
             <div className="pt-4">
               <div className="flex items-center justify-between mb-3">
                 <h4 className={`font-display text-sm font-bold ${darkMode ? 'text-white' : 'text-slate-950'}`}>
-                  Distribusi Cost Center
+                  {tr('Sebaran Biaya per Bagian', 'Spending by Department')}
                 </h4>
                 <span className="text-xs font-mono tabular-nums font-semibold text-slate-500 dark:text-slate-400">
-                  {costCenterBreakdown.entries.length} Unit
+                  {costCenterBreakdown.entries.length} {tr('Bagian', 'Departments')}
                 </span>
               </div>
 
               <div className="space-y-3 max-h-[196px] overflow-y-auto pr-1 scrollbar-thin">
                 {costCenterBreakdown.entries.length === 0 ? (
                   <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
-                    Belum ada realisasi pengeluaran pada periode ini.
+                    {tr('Belum ada pengeluaran yang tercatat pada periode ini.', 'No actual spending recorded for this period.')}
                   </p>
                 ) : (
                   costCenterBreakdown.entries.map((item, idx) => {
@@ -1450,7 +1463,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400 font-medium">Total Terdistribusi</span>
+            <span className="text-slate-500 dark:text-slate-400 font-medium">{tr('Total Keseluruhan', 'Total Spending')}</span>
             <span className={`font-mono tabular-nums font-extrabold ${darkMode ? 'text-white' : 'text-slate-950'}`}>
               {formatIDR(totalActual)}
             </span>
@@ -1458,7 +1471,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </motion.div>
       </div>
 
-      {/* 4. ROW 3: HIGH-DENSITY FINANCIAL LEDGER TABLE */}
+      {/* 4. ROW 3: BUDGET ITEM BREAKDOWN TABLE */}
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -1471,10 +1484,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
           <div>
             <h3 className={`font-display font-bold text-base sm:text-lg ${darkMode ? 'text-white' : 'text-slate-950'}`}>
-              Rincian Performa Pos Item Anggaran
+              {tr('Daftar Rincian Item Anggaran', 'Budget Line Item Breakdown')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Evaluasi penyerapan dana, deviasi anggaran (B-F), efisiensi kas (F-R), dan catatan realisasi
+              {tr(
+                'Pantau pemakaian dana, selisih rencana dengan proyeksi (B-F), sisa dana (F-R), dan catatan transaksi',
+                'Review fund usage, plan-to-forecast difference (B-F), remaining savings (F-R), and transaction notes'
+              )}
             </p>
           </div>
 
@@ -1485,7 +1501,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="text"
                 value={tableSearchQuery}
                 onChange={(e) => setTableSearchQuery(e.target.value)}
-                placeholder="Cari nama pos item..."
+                placeholder={tr('Cari nama item biaya...', 'Search item name...')}
                 className={`w-full pl-8.5 pr-8 py-1.5 text-xs rounded-xl border transition-colors focus:outline-hidden dabaco-input-focus ${
                   darkMode
                     ? 'bg-slate-900 border-slate-700 text-slate-100 placeholder-slate-500'
@@ -1497,7 +1513,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   onClick={() => setTableSearchQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
-                  title="Hapus pencarian"
+                  title={tr('Hapus pencarian', 'Clear search')}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -1506,8 +1522,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <span className="text-xs font-mono tabular-nums font-semibold text-slate-500 dark:text-slate-400 shrink-0">
               {filteredAndSortedItems.length !== itemSummaries.length
-                ? `${filteredAndSortedItems.length} / ${itemSummaries.length} Pos`
-                : `${itemSummaries.length} Pos Item`}
+                ? `${filteredAndSortedItems.length} / ${itemSummaries.length} ${tr('Item', 'Items')}`
+                : `${itemSummaries.length} ${tr('Item', 'Items')}`}
             </span>
           </div>
         </div>
@@ -1523,7 +1539,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 : 'bg-slate-100 text-slate-600 dark:bg-slate-800/70 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
             }`}
           >
-            Semua ({itemSummaries.length})
+            {tr('Semua', 'All')} ({itemSummaries.length})
           </button>
           <button
             type="button"
@@ -1534,7 +1550,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20'
             }`}
           >
-            Overbudget ({overBudgetItems.length})
+            {tr('Melebihi Batas', 'Over Budget')} ({overBudgetItems.length})
           </button>
           <button
             type="button"
@@ -1545,7 +1561,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20'
             }`}
           >
-            Mendekati Limit ({warningItems.length})
+            {tr('Mendekati Batas', 'Near Limit')} ({warningItems.length})
           </button>
           <button
             type="button"
@@ -1556,7 +1572,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20'
             }`}
           >
-            Aman ({safeItems.length})
+            {tr('Aman', 'On Track')} ({safeItems.length})
           </button>
         </div>
 
@@ -1573,7 +1589,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               >
                 <th onClick={() => handleTableSort('item')} className="py-2.5 px-3 rounded-l-xl cursor-pointer hover:text-slate-950 dark:hover:text-white transition-colors group">
                   <div className="flex items-center gap-1.5">
-                    <span>Nama Pos Item</span>
+                    <span>{tr('Nama Item Biaya', 'Expense Item')}</span>
                     {tableSortColumn === 'item' ? (
                       tableSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 dabaco-accent-text" /> : <ArrowDown className="w-3 h-3 dabaco-accent-text" />
                     ) : (
@@ -1583,7 +1599,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </th>
                 <th onClick={() => handleTableSort('budget')} className="py-2.5 px-3 text-right cursor-pointer hover:text-slate-950 dark:hover:text-white transition-colors group">
                   <div className="flex items-center justify-end gap-1.5">
-                    <span>Budget Plan</span>
+                    <span>{tr('Rencana Anggaran', 'Budget Plan')}</span>
                     {tableSortColumn === 'budget' ? (
                       tableSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 dabaco-accent-text" /> : <ArrowDown className="w-3 h-3 dabaco-accent-text" />
                     ) : (
@@ -1593,7 +1609,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </th>
                 <th onClick={() => handleTableSort('forecast')} className="py-2.5 px-3 text-right cursor-pointer hover:text-slate-950 dark:hover:text-white transition-colors group">
                   <div className="flex items-center justify-end gap-1.5">
-                    <span>Forecast</span>
+                    <span>{tr('Proyeksi', 'Forecast')}</span>
                     {tableSortColumn === 'forecast' ? (
                       tableSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 dabaco-accent-text" /> : <ArrowDown className="w-3 h-3 dabaco-accent-text" />
                     ) : (
@@ -1603,7 +1619,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </th>
                 <th onClick={() => handleTableSort('realization')} className="py-2.5 px-3 text-right cursor-pointer hover:text-slate-950 dark:hover:text-white transition-colors group">
                   <div className="flex items-center justify-end gap-1.5">
-                    <span>Realisasi</span>
+                    <span>{tr('Pengeluaran', 'Actual')}</span>
                     {tableSortColumn === 'realization' ? (
                       tableSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 dabaco-accent-text" /> : <ArrowDown className="w-3 h-3 dabaco-accent-text" />
                     ) : (
@@ -1613,7 +1629,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </th>
                 <th onClick={() => handleTableSort('diffBF')} className="py-2.5 px-3 text-right cursor-pointer hover:text-slate-950 dark:hover:text-white transition-colors group">
                   <div className="flex items-center justify-end gap-1.5">
-                    <span>Deviasi (B - F)</span>
+                    <span>{tr('Selisih (B - F)', 'Diff (B - F)')}</span>
                     {tableSortColumn === 'diffBF' ? (
                       tableSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 dabaco-accent-text" /> : <ArrowDown className="w-3 h-3 dabaco-accent-text" />
                     ) : (
@@ -1623,7 +1639,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </th>
                 <th onClick={() => handleTableSort('diffFA')} className="py-2.5 px-3 text-right cursor-pointer hover:text-slate-950 dark:hover:text-white transition-colors group">
                   <div className="flex items-center justify-end gap-1.5">
-                    <span>Efisiensi (F - R)</span>
+                    <span>{tr('Sisa (F - R)', 'Savings (F - R)')}</span>
                     {tableSortColumn === 'diffFA' ? (
                       tableSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 dabaco-accent-text" /> : <ArrowDown className="w-3 h-3 dabaco-accent-text" />
                     ) : (
@@ -1633,7 +1649,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </th>
                 <th onClick={() => handleTableSort('usage')} className="py-2.5 px-3 text-right cursor-pointer hover:text-slate-950 dark:hover:text-white transition-colors group">
                   <div className="flex items-center justify-end gap-1.5">
-                    <span>Utilisasi</span>
+                    <span>{tr('Pemakaian', 'Usage')}</span>
                     {tableSortColumn === 'usage' ? (
                       tableSortDirection === 'asc' ? <ArrowUp className="w-3 h-3 dabaco-accent-text" /> : <ArrowDown className="w-3 h-3 dabaco-accent-text" />
                     ) : (
@@ -1641,7 +1657,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     )}
                   </div>
                 </th>
-                <th className="py-2.5 px-3 text-center rounded-r-xl">Remarks</th>
+                <th className="py-2.5 px-3 text-center rounded-r-xl">{tr('Catatan', 'Notes')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
@@ -1653,10 +1669,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <Search className="w-5 h-5" />
                       </div>
                       <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                        Tidak ditemukan pos item yang cocok
+                        {tr('Item biaya tidak ditemukan', 'No matching budget items found')}
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
-                        Coba ganti kata kunci pencarian atau sesuaikan filter status untuk melihat data pos item lainnya.
+                        {tr('Coba ganti kata kunci pencarian atau pilih filter status lainnya.', 'Try changing your search keyword or adjusting the status filter.')}
                       </p>
                       {(tableSearchQuery || tableStatusFilter !== 'ALL') && (
                         <button
@@ -1667,7 +1683,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           }}
                           className="mt-2 px-3.5 py-1.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-500/20 transition-colors cursor-pointer"
                         >
-                          Reset Filter & Pencarian
+                          {tr('Tampilkan Semua Data', 'Reset Filter & Search')}
                         </button>
                       )}
                     </div>
@@ -1738,7 +1754,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               ? 'border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white'
                               : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-950'
                           }`}
-                          title="Lihat catatan keterangan item"
+                          title={tr('Lihat catatan transaksi item', 'View item transaction notes')}
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
@@ -1756,24 +1772,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs">
             <div className="text-slate-600 dark:text-slate-400 font-medium font-mono tabular-nums">
               {totalTableItems === 0 ? (
-                <span>0 pos item</span>
+                <span>0 {tr('item', 'items')}</span>
               ) : tablePageSize === -1 ? (
-                <span>Menampilkan seluruh <b className="text-slate-900 dark:text-white font-bold">{totalTableItems}</b> pos item</span>
+                <span>
+                  {tr('Menampilkan seluruh', 'Showing all')} <b className="text-slate-900 dark:text-white font-bold">{totalTableItems}</b> {tr('item', 'items')}
+                </span>
               ) : (
                 <span>
-                  Menampilkan <b className="text-slate-900 dark:text-white font-bold">{startRowIndex}</b> - <b className="text-slate-900 dark:text-white font-bold">{endRowIndex}</b> dari <b className="text-slate-900 dark:text-white font-bold">{totalTableItems}</b> pos item
+                  {tr('Menampilkan', 'Showing')} <b className="text-slate-900 dark:text-white font-bold">{startRowIndex}</b> - <b className="text-slate-900 dark:text-white font-bold">{endRowIndex}</b> {tr('dari', 'of')} <b className="text-slate-900 dark:text-white font-bold">{totalTableItems}</b> {tr('item', 'items')}
                 </span>
               )}
             </div>
 
             <div className="flex items-center gap-2">
               <span className="text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
-                Tampilkan:
+                {tr('Tampilkan:', 'Show:')}
               </span>
               <div className="inline-flex rounded-xl p-0.5 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
                 {[5, 10, 15, 25, -1].map((size) => {
                   const isSelected = tablePageSize === size;
-                  const label = size === -1 ? 'Semua' : size.toString();
+                  const label = size === -1 ? tr('Semua', 'All') : size.toString();
                   return (
                     <button
                       type="button"
@@ -1803,7 +1821,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setTableCurrentPage(1)}
                 disabled={currentSafePage <= 1}
                 className="p-2 rounded-xl border transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                title="Halaman Pertama"
+                title={tr('Halaman Pertama', 'First Page')}
               >
                 <ChevronsLeft className="w-4 h-4" />
               </button>
@@ -1813,10 +1831,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setTableCurrentPage(prev => Math.max(1, prev - 1))}
                 disabled={currentSafePage <= 1}
                 className="px-2.5 py-2 rounded-xl border transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 flex items-center gap-1 text-xs font-bold"
-                title="Halaman Sebelumnya"
+                title={tr('Halaman Sebelumnya', 'Previous Page')}
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">Prev</span>
+                <span className="hidden sm:inline">{tr('Sebelumnya', 'Prev')}</span>
               </button>
 
               <div className="flex items-center gap-1">
@@ -1851,9 +1869,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setTableCurrentPage(prev => Math.min(totalPages, prev + 1))}
                 disabled={currentSafePage >= totalPages}
                 className="px-2.5 py-2 rounded-xl border transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 flex items-center gap-1 text-xs font-bold"
-                title="Halaman Berikutnya"
+                title={tr('Halaman Berikutnya', 'Next Page')}
               >
-                <span className="hidden sm:inline">Next</span>
+                <span className="hidden sm:inline">{tr('Berikutnya', 'Next')}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
 
@@ -1862,7 +1880,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setTableCurrentPage(totalPages)}
                 disabled={currentSafePage >= totalPages}
                 className="p-2 rounded-xl border transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                title="Halaman Terakhir"
+                title={tr('Halaman Terakhir', 'Last Page')}
               >
                 <ChevronsRight className="w-4 h-4" />
               </button>
@@ -1871,7 +1889,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onSubmit={handleJumpPage}
                 className="hidden md:flex items-center gap-1.5 ml-2 pl-2 border-l border-slate-200 dark:border-slate-700 text-xs"
               >
-                <span className="text-slate-500 dark:text-slate-400 text-[11px] font-semibold">Ke:</span>
+                <span className="text-slate-500 dark:text-slate-400 text-[11px] font-semibold">{tr('Ke:', 'Go to:')}</span>
                 <input
                   type="number"
                   min={1}
@@ -1903,7 +1921,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
                 <div>
                   <h4 className="font-bold text-sm tracking-tight">{remarksModalData.title}</h4>
-                  <p className="text-[11px] text-white/80">Catatan Aktivitas & Remarks Realisasi</p>
+                  <p className="text-[11px] text-white/80">{tr('Catatan Transaksi & Keterangan', 'Transaction Notes & Details')}</p>
                 </div>
               </div>
               <button
@@ -1918,7 +1936,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="p-6 max-h-[60vh] overflow-y-auto space-y-3">
               {remarksModalData.remarks.length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-xs italic">
-                  Belum ada catatan remarks untuk pos item ini.
+                  {tr('Belum ada catatan transaksi untuk item ini.', 'No transaction notes recorded for this item yet.')}
                 </div>
               ) : (
                 remarksModalData.remarks.map((remark, idx) => (
@@ -1935,14 +1953,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setRemarksModalData(null)}
                 className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
               >
-                Tutup
+                {tr('Tutup', 'Close')}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* PDF Export Preview Modal - Executive Grade */}
+      {/* PDF Export Preview Modal */}
       {showPdfModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md overflow-y-auto">
           <div className="w-full max-w-4xl rounded-3xl bg-[#0b101c] border border-slate-700/80 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] my-auto">
@@ -1953,19 +1971,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-1 text-[10px] font-mono text-slate-400">
-                    <span className="font-bold text-rose-400">TOP MANAGEMENT DOSSIER</span>
+                    <span className="font-bold text-rose-400">{tr('LAPORAN RINGKASAN MANAJEMEN', 'MANAGEMENT SUMMARY REPORT')}</span>
                     <span>&middot;</span>
                     <span>REF: AJN-FIN-BOD/2026/PDF</span>
                     <span>&middot;</span>
                     <span className="inline-flex items-center gap-1 text-emerald-400">
-                      <ShieldCheck className="w-3 h-3" /> SSL 256-BIT SECURED
+                      <ShieldCheck className="w-3 h-3" /> {tr('TERENKRIPSI AMAN', 'SECURE DOCUMENT')}
                     </span>
                   </div>
                   <h4 className="font-display font-bold text-white text-lg sm:text-xl tracking-tight">
-                    Generate Executive PDF Budget Report
+                    {tr('Buat Laporan Anggaran (PDF)', 'Create Budget Report (PDF)')}
                   </h4>
                   <p className="text-xs text-slate-400 mt-0.5 font-medium">
-                    Laporan Resmi Manajemen PT Ajinomoto Indonesia &middot; PT Ajinex International, Mojokerto Factory
+                    {tr(
+                      'Laporan Resmi Manajemen PT Ajinomoto Indonesia · PT Ajinex International, Pabrik Mojokerto',
+                      'Official Management Report PT Ajinomoto Indonesia · PT Ajinex International, Mojokerto Factory'
+                    )}
                   </p>
                 </div>
               </div>
@@ -1974,7 +1995,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={() => setShowPdfModal(false)}
                 className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white transition-all cursor-pointer shrink-0"
-                title="Tutup (ESC)"
+                title={tr('Tutup (ESC)', 'Close (ESC)')}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1985,15 +2006,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="flex items-center gap-2.5">
                   <Building className="w-4 h-4 text-red-500 shrink-0" />
                   <div>
-                    <span className="text-[11px] font-medium text-slate-400">Cakupan Entitas & Periode</span>
+                    <span className="text-[11px] font-medium text-slate-400">{tr('Cakupan Bagian & Periode', 'Department & Period Scope')}</span>
                     <p className="font-bold text-white text-xs sm:text-sm">
-                      {selectedCostCenter === 'ALL' ? 'Semua Cost Center (Pabrik Mojokerto)' : `Cost Center: ${selectedCostCenter}`} &middot; FY {selectedFY}
+                      {selectedCostCenter === 'ALL'
+                        ? tr('Semua Bagian (Pabrik Mojokerto)', 'All Departments (Mojokerto Factory)')
+                        : `${tr('Bagian', 'Department')}: ${selectedCostCenter}`}{' '}
+                      &middot; FY {selectedFY}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 text-xs font-bold">
-                  <span className="text-slate-400 font-medium">Status Kepatuhan:</span>
+                  <span className="text-slate-400 font-medium">{tr('Status Anggaran:', 'Budget Status:')}</span>
                   <span
                     className={
                       usagePct > 100
@@ -2003,7 +2027,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         : 'text-emerald-400'
                     }
                   >
-                    {usagePct > 100 ? 'OVER BUDGET' : usagePct > 85 ? 'WARNING (NEAR LIMIT)' : 'ON TRACK (PRUDENT)'}
+                    {usagePct > 100
+                      ? tr('MELEBIHI BATAS', 'OVER BUDGET')
+                      : usagePct > 85
+                      ? tr('MENDEKATI BATAS', 'NEAR LIMIT')
+                      : tr('SESUAI RENCANA (AMAN)', 'ON TRACK (SAFE)')}
                   </span>
                 </div>
               </div>
@@ -2011,39 +2039,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-2.5">
                   <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Ringkasan Budget & Realisasi Finansial
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" /> {tr('Ringkasan Anggaran & Pengeluaran', 'Budget & Spending Summary')}
                   </span>
                   <span className="text-[11px] text-slate-500 font-mono tabular-nums">
-                    {itemSummaries.length} Pos Item Anggaran
+                    {itemSummaries.length} {tr('Item Anggaran', 'Budget Items')}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80">
                     <div className="flex items-center justify-between text-slate-400 text-[11px] font-semibold">
-                      <span>Budget Anggaran</span>
+                      <span>{tr('Rencana Anggaran', 'Budget Plan')}</span>
                       <Wallet className="w-3.5 h-3.5 text-blue-400" />
                     </div>
                     <div className="font-mono tabular-nums text-base font-bold text-white mt-1.5 truncate" title={formatIDR(totalBudget)}>
                       {formatIDR(totalBudget)}
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">Plafon Pleno FY {selectedFY}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{tr('Batas Anggaran', 'Annual Budget')} FY {selectedFY}</p>
                   </div>
 
                   <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80">
                     <div className="flex items-center justify-between text-slate-400 text-[11px] font-semibold">
-                      <span>Proyeksi Kas</span>
+                      <span>{tr('Proyeksi Biaya', 'Forecast')}</span>
                       <TrendingUp className="w-3.5 h-3.5 text-indigo-400" />
                     </div>
                     <div className="font-mono tabular-nums text-base font-bold text-indigo-300 mt-1.5 truncate" title={formatIDR(totalForecast)}>
                       {formatIDR(totalForecast)}
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">Estimasi Kebutuhan Kas</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{tr('Perkiraan Kebutuhan Dana', 'Estimated Spending Need')}</p>
                   </div>
 
                   <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80">
                     <div className="flex items-center justify-between text-slate-400 text-[11px] font-semibold">
-                      <span>Realisasi Aktual</span>
+                      <span>{tr('Pengeluaran Aktual', 'Actual Spending')}</span>
                       <ReceiptText className="w-3.5 h-3.5 text-emerald-400" />
                     </div>
                     <div className="font-mono tabular-nums text-base font-bold text-emerald-400 mt-1.5 truncate" title={formatIDR(totalActual)}>
@@ -2058,21 +2086,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       />
                     </div>
                     <div className="flex justify-between items-center text-[10.5px] text-slate-400 mt-1">
-                      <span>Serapan</span>
+                      <span>{tr('Pemakaian', 'Used')}</span>
                       <span className="font-mono tabular-nums font-bold text-white">{usagePct.toFixed(1)}%</span>
                     </div>
                   </div>
 
                   <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80">
                     <div className="flex items-center justify-between text-slate-400 text-[11px] font-semibold">
-                      <span>Sisa Saldo Budget</span>
+                      <span>{tr('Sisa Anggaran', 'Remaining Budget')}</span>
                       <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
                     </div>
                     <div className="font-mono tabular-nums text-base font-bold text-purple-300 mt-1.5 truncate" title={formatIDR(Math.max(0, totalBudget - totalActual))}>
                       {formatIDR(Math.max(0, totalBudget - totalActual))}
                     </div>
                     <p className="text-[10.5px] text-emerald-400 mt-1 flex items-center gap-1 font-mono tabular-nums">
-                      <Check className="w-3 h-3" /> +{formatIDR(Math.max(0, totalForecast - totalActual))} efisiensi kas
+                      <Check className="w-3 h-3" /> +{formatIDR(Math.max(0, totalForecast - totalActual))} {tr('penghematan', 'saved')}
                     </p>
                   </div>
                 </div>
@@ -2080,7 +2108,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-2.5">
-                  Pilihan Gaya Sampul Dokumen Eksekutif (Cover Theme)
+                  {tr('Pilihan Tampilan Sampul Laporan (PDF)', 'Report Cover Theme (PDF)')}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div
@@ -2101,7 +2129,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
-                        <p className="font-bold text-white text-xs">Modern Executive Obsidian (Dark)</p>
+                        <p className="font-bold text-white text-xs">{tr('Tema Gelap (Modern Dark)', 'Modern Dark Theme')}</p>
                         {isPdfDark && (
                           <span className="w-4 h-4 rounded-full bg-red-600 flex items-center justify-center text-white">
                             <Check className="w-2.5 h-2.5 stroke-[3]" />
@@ -2109,7 +2137,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         )}
                       </div>
                       <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                        Sampul malam eksklusif dengan aksen merah Ajinomoto & emas. Ideal untuk tinjauan digital atau presentasi proyektor.
+                        {tr(
+                          'Sampul gelap dengan aksen merah & emas. Cocok untuk dibaca di layar atau presentasi.',
+                          'Dark cover with red & gold accents. Ideal for screen viewing and presentations.'
+                        )}
                       </p>
                     </div>
                   </div>
@@ -2132,7 +2163,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
-                        <p className="font-bold text-white text-xs">Corporate Executive Ivory (Light)</p>
+                        <p className="font-bold text-white text-xs">{tr('Tema Terang (Siap Cetak)', 'Clean Light Theme (Print Friendly)')}</p>
                         {!isPdfDark && (
                           <span className="w-4 h-4 rounded-full bg-red-600 flex items-center justify-center text-white">
                             <Check className="w-2.5 h-2.5 stroke-[3]" />
@@ -2140,7 +2171,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         )}
                       </div>
                       <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                        Sampul putih gading formal berstandar korporat. Hemat tinta printer dan sangat optimal untuk pencetakan fisik.
+                        {tr(
+                          'Sampul putih formal standar perusahaan. Hemat tinta dan optimal untuk dicetak.',
+                          'Formal clean white corporate cover. Saves ink and prints crisply on paper.'
+                        )}
                       </p>
                     </div>
                   </div>
@@ -2149,20 +2183,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <div>
                 <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5 mb-2.5">
-                  <Layers className="w-3.5 h-3.5 text-blue-400" /> Struktur Dokumen PDF Resmi (3 Halaman A4)
+                  <Layers className="w-3.5 h-3.5 text-blue-400" /> {tr('Isi Dokumen Laporan PDF (3 Halaman A4)', 'PDF Report Structure (3 A4 Pages)')}
                 </span>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-                    <p className="font-bold text-xs text-white">Halaman 1 &middot; Executive Cover</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Kop Surat Resmi, KPI Matrix & Kepatuhan Audit</p>
+                    <p className="font-bold text-xs text-white">{tr('Halaman 1 · Sampul & Ringkasan', 'Page 1 · Cover & Summary')}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{tr('Kop Surat Resmi, Ringkasan Biaya & Status Anggaran', 'Official Header, Cost Overview & Budget Status')}</p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-                    <p className="font-bold text-xs text-white">Halaman 2 &middot; Analisis Pos Beban</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Tabel Variansi Budget vs Forecast vs Realisasi</p>
+                    <p className="font-bold text-xs text-white">{tr('Halaman 2 · Rincian Item Biaya', 'Page 2 · Expense Breakdown')}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{tr('Tabel Perbandingan Anggaran, Proyeksi & Realisasi', 'Budget vs Forecast vs Actual Spending Table')}</p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-                    <p className="font-bold text-xs text-white">Halaman 3 &middot; Pengesahan Legal</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Tabel 12 Bulan & Blok Tanda Tangan Pejabat</p>
+                    <p className="font-bold text-xs text-white">{tr('Halaman 3 · Rekap & Pengesahan', 'Page 3 · Monthly & Sign-off')}</p>
+                    <p className="text-[11px] text-slate-400 mt-1">{tr('Rekap 12 Bulan & Kolom Tanda Tangan Pejabat', '12-Month Summary & Management Signature Block')}</p>
                   </div>
                 </div>
               </div>
@@ -2171,14 +2205,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="p-5 sm:p-6 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80">
               <div className="flex items-center gap-3 text-[11px] text-slate-400">
                 <span className="inline-flex items-center gap-1">
-                  <FileText className="w-3.5 h-3.5" /> Format A4 Portrait
+                  <FileText className="w-3.5 h-3.5" /> {tr('Ukuran Kertas A4', 'A4 Portrait Format')}
                 </span>
                 <span>&middot;</span>
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5" /> Est. ~220 KB
+                  <Clock className="w-3.5 h-3.5" /> {tr('Ukuran ~220 KB', 'Est. ~220 KB')}
                 </span>
                 <span>&middot;</span>
-                <span className="text-emerald-400 font-semibold">Ready to Print</span>
+                <span className="text-emerald-400 font-semibold">{tr('Siap Dicetak', 'Ready to Print')}</span>
               </div>
 
               <div className="flex items-center gap-3 justify-end">
@@ -2187,7 +2221,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => setShowPdfModal(false)}
                   className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 hover:bg-white/5 hover:text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  Batal
+                  {tr('Batal', 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -2198,32 +2232,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="px-5 py-2 rounded-xl dabaco-nav-active text-white font-bold text-xs flex items-center gap-2 cursor-pointer hover:brightness-110 transition-all"
                 >
                   <FileDown className="w-4 h-4" />
-                  <span>Download PDF Sekarang</span>
+                  <span>{tr('Unduh PDF Sekarang', 'Download PDF Now')}</span>
                 </button>
               </div>
             </div>
           </div>
         </div>
       )}
-
-      {/* Confirmation Modal for Downloads (CSV & Executive PDF) */}
-      <DownloadConfirmModal
-        isOpen={!!confirmDownloadState?.isOpen}
-        onClose={() => setConfirmDownloadState(null)}
-        onConfirm={() => {
-          if (confirmDownloadState?.type === 'pdf') {
-            handleExportPDF();
-          } else if (confirmDownloadState?.type === 'csv') {
-            exportCSV(budget, forecast, realization);
-          }
-          setConfirmDownloadState(null);
-        }}
-        downloadType={confirmDownloadState?.type || 'csv'}
-        fileName={confirmDownloadState?.fileName || 'dabaco_export.csv'}
-        description={confirmDownloadState?.description}
-        itemCount={confirmDownloadState?.count}
-        darkMode={darkMode}
-      />
     </div>
+
+    {/* Confirmation Modal for Downloads (CSV & Executive PDF) */}
+    <DownloadConfirmModal
+      isOpen={!!confirmDownloadState?.isOpen}
+      onClose={() => setConfirmDownloadState(null)}
+      onConfirm={() => {
+        if (confirmDownloadState?.type === 'pdf') {
+          handleExportPDF();
+        } else if (confirmDownloadState?.type === 'csv') {
+          exportCSV(budget, forecast, realization);
+        }
+        setConfirmDownloadState(null);
+      }}
+      downloadType={confirmDownloadState?.type || 'csv'}
+      fileName={confirmDownloadState?.fileName || 'dabaco_export.csv'}
+      description={confirmDownloadState?.description}
+      itemCount={confirmDownloadState?.count}
+      darkMode={darkMode}
+    />
+    </>
   );
 };

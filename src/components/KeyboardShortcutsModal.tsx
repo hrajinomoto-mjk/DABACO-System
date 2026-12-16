@@ -77,56 +77,56 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         {
           keys: [modKey, '1'],
           altKeys: ['Alt', '1'],
-          action: 'Dashboard Operasional Finansial',
-          description: 'Beralih langsung ke halaman Executive Budget Dashboard utama.'
+          action: 'Dashboard Utama',
+          description: 'Beralih langsung ke halaman Dashboard Utama.'
         },
         {
           keys: [modKey, '2'],
           altKeys: ['Alt', '2'],
-          action: 'Top Management Report & Strategic Dossier',
-          description: 'Beralih ke laporan presentasi khusus Dewan Direksi & C-Suite.'
+          action: 'Ringkasan & Laporan Direksi',
+          description: 'Beralih ke halaman ringkasan dan laporan anggaran untuk manajemen.'
         },
         {
           keys: [modKey, '3'],
           altKeys: ['Alt', '3'],
-          action: 'Plafon Budget Plan (Perencanaan)',
-          description: 'Beralih ke tabel manajemen budget anggaran tahunan.'
+          action: 'Data Anggaran (Rencana)',
+          description: 'Beralih ke tabel pengelolaan rencana anggaran tahunan.'
         },
         {
           keys: [modKey, '4'],
           altKeys: ['Alt', '4'],
-          action: 'Proyeksi Forecast Finansial',
-          description: 'Beralih ke estimasi arus kas bulanan & triwulanan.'
+          action: 'Proyeksi Anggaran',
+          description: 'Beralih ke perkiraan kebutuhan dana bulanan dan triwulanan.'
         },
         {
           keys: [modKey, '5'],
           altKeys: ['Alt', '5'],
-          action: 'Pencatatan Realisasi Aktual Kas',
-          description: 'Beralih ke riwayat pencairan dan invoice aktual.'
+          action: 'Realisasi Pengeluaran',
+          description: 'Beralih ke catatan pengeluaran dan transaksi aktual.'
         },
         {
           keys: [modKey, '6'],
           altKeys: ['Alt', '6'],
-          action: 'Business Intelligence (BI) Studio',
-          description: 'Buka dasbor Business Intelligence terintegrasi.'
+          action: 'Grafik Analitik (Looker)',
+          description: 'Buka dasbor grafik analitik terintegrasi.'
         },
         {
           keys: [modKey, '7'],
           altKeys: ['Alt', '7'],
-          action: 'Google Sheets Sinkronisasi',
-          description: 'Konfigurasi integrasi spreadsheet dua arah.'
+          action: 'Sinkronisasi Google Sheets',
+          description: 'Pengaturan sinkronisasi spreadsheet dua arah.'
         },
         {
           keys: [modKey, '8'],
           altKeys: ['Alt', '8'],
-          action: 'Automated Email Alerts Engine',
-          description: 'Pemantauan anomali dan limit peringatan dini.'
+          action: 'Peringatan Email',
+          description: 'Pemantauan batas anggaran dan notifikasi email otomatis.'
         },
         {
           keys: [modKey, '9'],
           altKeys: ['Alt', '9'],
-          action: 'Manajemen Pengguna & Hak Akses',
-          description: 'Kelola akun staf, hak akses seksi, dan otentikasi database.'
+          action: 'Kelola Pengguna',
+          description: 'Kelola akun pengguna, hak akses bagian, dan login sistem.'
         }
       ]
     },

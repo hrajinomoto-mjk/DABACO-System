@@ -109,75 +109,75 @@ export const Navbar: React.FC<NavbarProps> = ({
     switch (tab) {
       case 'dashboard':
         return {
-          title: tr('Dashboard Operasional', 'Operational Dashboard'),
-          category: tr('Strategis & Eksekutif', 'Strategic & Executive'),
-          subtitle: tr('Monitoring Realisasi & Alokasi Budget Finansial', 'Financial Budget Allocation & Realization Monitoring')
+          title: tr('Dashboard Utama', 'Main Dashboard'),
+          category: tr('Ringkasan & Laporan', 'Overview & Reports'),
+          subtitle: tr('Pemantauan Anggaran & Realisasi Pengeluaran', 'Budget & Actual Spending Monitoring')
         };
       case 'executive-report':
         return {
-          title: tr('Laporan Manajemen Puncak', 'Top Management Report'),
-          category: tr('Strategis & Eksekutif', 'Strategic & Executive'),
-          subtitle: tr('Laporan Finansial Komprehensif Direksi & Efisiensi Biaya', 'Comprehensive Board Financial Report & Cost Efficiency')
+          title: tr('Laporan Direksi', 'Executive Report'),
+          category: tr('Ringkasan & Laporan', 'Overview & Reports'),
+          subtitle: tr('Ringkasan Keuangan & Penghematan untuk Manajemen', 'Financial & Cost Savings Summary for Management')
         };
       case 'budget':
         return {
-          title: tr('Rencana Anggaran (Budget Plan)', 'Annual Budget Plan'),
-          category: tr('Keuangan Inti', 'Core Financials'),
+          title: tr('Rencana Anggaran', 'Budget Plan'),
+          category: tr('Data Anggaran', 'Budget Data'),
           subtitle: tr('Target Alokasi Biaya Pelatihan & Rekrutmen', 'Training & Recruitment Cost Allocation Targets')
         };
       case 'forecast':
         return {
-          title: tr('Proyeksi Anggaran (Forecast)', 'Budget Forecast'),
-          category: tr('Keuangan Inti', 'Core Financials'),
-          subtitle: tr('Estimasi Kebutuhan Finansial Periode Berjalan', 'Rolling Period Financial Requirement Estimates')
+          title: tr('Proyeksi Anggaran', 'Budget Forecast'),
+          category: tr('Data Anggaran', 'Budget Data'),
+          subtitle: tr('Perkiraan Kebutuhan Biaya Periode Berjalan', 'Rolling Period Cost Requirement Estimates')
         };
       case 'realization':
         return {
-          title: tr('Realisasi Kas Aktual', 'Actual Cash Realization'),
-          category: tr('Keuangan Inti', 'Core Financials'),
-          subtitle: tr('Pencatatan Transaksi & Pengeluaran Nyata', 'Transaction Ledger & Actual Expenditure Tracking')
+          title: tr('Realisasi Pengeluaran', 'Actual Spending'),
+          category: tr('Data Anggaran', 'Budget Data'),
+          subtitle: tr('Catatan Transaksi & Pengeluaran Aktual', 'Transaction Records & Actual Expenditures')
         };
       case 'looker':
         return {
-          title: tr('Analitik BI (Looker)', 'Business Intelligence (BI)'),
-          category: tr('Analitik & Wawasan', 'Analytics & Insights'),
-          subtitle: tr('Visualisasi Grafik Tren & Analisis Variansi', 'Trend Visualization & Variance Analytics')
+          title: tr('Grafik Analitik (Looker)', 'Analytics Charts (Looker)'),
+          category: tr('Analitik & Integrasi', 'Analytics & Sync'),
+          subtitle: tr('Grafik Tren & Perbandingan Anggaran', 'Trend Charts & Budget Comparison')
         };
       case 'sheets-sync':
         return {
           title: 'Google Sheets Sync',
-          category: tr('Integrasi', 'Integrations'),
-          subtitle: tr('Sinkronisasi Dua Arah Data Spreadsheet Online', 'Two-Way Online Spreadsheet Synchronization')
+          category: tr('Analitik & Integrasi', 'Analytics & Sync'),
+          subtitle: tr('Sinkronisasi Data dengan Google Sheets', 'Two-Way Google Sheets Synchronization')
         };
       case 'email-alerts':
         return {
-          title: tr('Notifikasi Email & Monitoring', 'Email Alerts & Monitoring'),
-          category: tr('Sistem Peringatan Dini', 'Early Warning System'),
-          subtitle: tr('Notifikasi Otomatis Ambang Batas Pengeluaran', 'Automated Expenditure Threshold Notifications')
+          title: tr('Peringatan Email', 'Email Alerts'),
+          category: tr('Analitik & Integrasi', 'Analytics & Sync'),
+          subtitle: tr('Pemberitahuan Otomatis Batas Anggaran', 'Automated Budget Limit Notifications')
         };
       case 'users':
         return {
-          title: tr('Manajemen Pengguna', 'User Management'),
-          category: tr('Tata Kelola & Keamanan', 'Governance & Security'),
-          subtitle: tr('Hak Akses Akun & Otorisasi Finansial', 'Account Access Control & Financial Authorization')
+          title: tr('Kelola Pengguna', 'User Management'),
+          category: tr('Pengaturan & Sistem', 'System & Admin'),
+          subtitle: tr('Pengaturan Akun & Hak Akses Pengguna', 'User Accounts & Access Permissions')
         };
       case 'banking':
         return {
-          title: tr('Integrasi Rekening Bank', 'Corporate Banking Integration'),
-          category: tr('Perbendaharaan Korporat', 'Corporate Treasury'),
+          title: tr('Integrasi Rekening Bank', 'Bank Account Integration'),
+          category: tr('Keuangan', 'Treasury'),
           subtitle: tr('Koneksi Rekening Operasional & Arus Kas', 'Operational Account & Cashflow Connectivity')
         };
       case 'supabase':
         return {
-          title: 'Supabase Database Backend',
-          category: tr('Infrastruktur Cloud', 'Cloud Infrastructure'),
-          subtitle: tr('Penyimpanan Terpusat, RLS & Cadangan Data', 'Centralized Storage, RLS & Data Backup')
+          title: tr('Database Supabase', 'Supabase Database'),
+          category: tr('Pengaturan & Sistem', 'System & Admin'),
+          subtitle: tr('Penyimpanan Cloud, Keamanan & Cadangan Data', 'Cloud Storage, Security & Data Backup')
         };
       case 'settings':
         return {
-          title: tr('Pengaturan Sistem', 'System Settings'),
-          category: tr('Konfigurasi', 'Configuration'),
-          subtitle: tr('Preferensi Aplikasi, Parameter & Keamanan', 'Application Preferences, Policy & Security')
+          title: tr('Pengaturan', 'Settings'),
+          category: tr('Pengaturan & Sistem', 'System & Admin'),
+          subtitle: tr('Preferensi Aplikasi, Periode & Keamanan', 'Application Preferences, Fiscal Cycle & Security')
         };
       default:
         return {
@@ -264,7 +264,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">
-                {isSyncing ? tr('Menyinkronkan...', 'Syncing...') : tr('Tersinkronisasi', 'Live Synced')}
+                {isSyncing ? tr('Menyinkronkan...', 'Syncing...') : tr('Sinkronisasi', 'Synced')}
               </span>
               {isAltPressed && (
                 <span className="hidden sm:inline-block px-1 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[9px]">
@@ -287,10 +287,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                       ? 'text-slate-200 hover:bg-white/5 hover:text-emerald-400'
                       : 'text-slate-700 hover:bg-white hover:text-emerald-700'
                   }`}
-                  title={tr('Push seluruh data budget, forecast, dan realisasi ke Supabase', 'Push all budget, forecast, and realization datasets to Supabase')}
+                  title={tr('Simpan seluruh data anggaran, proyeksi, dan realisasi ke Supabase', 'Save all budget, forecast, and actual data to Supabase')}
                 >
                   <UploadCloud className={`w-3.5 h-3.5 text-emerald-500 shrink-0 ${isPushingSupabase ? 'animate-bounce' : ''}`} />
-                  <span>{isPushingSupabase ? tr('Mengunggah...', 'Pushing...') : 'Push DB'}</span>
+                  <span>{isPushingSupabase ? tr('Mengunggah...', 'Uploading...') : tr('Simpan ke Cloud', 'Save to Cloud')}</span>
                 </button>
               </>
             )}
@@ -310,12 +310,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                       ? 'text-amber-500 hover:bg-white/5'
                       : 'text-slate-500 hover:bg-white/5'
                   }`}
-                  title={tr('Status Supabase Database. Klik untuk membuka konfigurasi Supabase.', 'Supabase Database status. Click to open Supabase settings.')}
+                  title={tr('Status Database Cloud. Klik untuk membuka pengaturan Supabase.', 'Cloud Database status. Click to open Supabase settings.')}
                 >
                   <Database className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     {dbSyncStatus === 'connected'
-                      ? 'Cloud DB'
+                      ? tr('DB Terhubung', 'Cloud Ready')
                       : dbSyncStatus === 'empty'
                       ? tr('DB Kosong', 'Empty DB')
                       : 'Database'}
@@ -612,8 +612,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 A
               </div>
               <div className="hidden xl:block text-left text-xs leading-tight">
-                <p className="font-bold text-slate-900 dark:text-white">Admin HR</p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400">HR Controller</p>
+                <p className="font-bold text-slate-900 dark:text-white">{tr('Admin HR', 'HR Admin')}</p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">{tr('Pengelola Anggaran', 'Budget Admin')}</p>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden xl:block" />
             </button>
@@ -632,11 +632,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <ShieldCheck className="w-3.5 h-3.5" />
                     PT Ajinomoto Indonesia
                   </div>
-                  <p className="text-xs font-bold text-slate-900 dark:text-white">HR Administrator</p>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">{tr('Admin HR', 'HR Administrator')}</p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">paajinomoto@gmail.com</p>
                   <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-3 h-3 shrink-0" />
-                    <span>{tr('Sesi Aktif · Role Controller', 'Active Session · Controller Role')}</span>
+                    <span>{tr('Sesi Aktif · Pengelola Anggaran', 'Active Session · Budget Admin')}</span>
                   </div>
                 </div>
 

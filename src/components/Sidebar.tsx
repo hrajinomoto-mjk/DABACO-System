@@ -77,17 +77,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
     shortcutNum?: number;
   }> = useMemo(
     () => [
-      { id: 'dashboard', label: tr('Dashboard Operasional', 'Operational Dashboard'), icon: LayoutDashboard, shortcutNum: 1 },
-      { id: 'executive-report', label: tr('Laporan Direksi', 'Top Management Report'), icon: Award, section: tr('Strategis & Eksekutif', 'Strategic & Executive'), shortcutNum: 2 },
-      { id: 'budget', label: tr('Rencana Anggaran', 'Budget Plan'), icon: Wallet, section: tr('Keuangan Inti', 'Core Financials'), shortcutNum: 3 },
-      { id: 'forecast', label: tr('Proyeksi (Forecast)', 'Forecast'), icon: TrendingUp, shortcutNum: 4 },
-      { id: 'realization', label: tr('Realisasi Kas', 'Realization'), icon: ReceiptText, shortcutNum: 5 },
-      { id: 'looker', label: tr('Analitik BI (Looker)', 'Business Intelligence (BI)'), icon: BarChart3, section: tr('Integrasi & Analitik', 'Integrations & Analytics'), shortcutNum: 6 },
+      { id: 'dashboard', label: tr('Dashboard Utama', 'Main Dashboard'), icon: LayoutDashboard, shortcutNum: 1 },
+      { id: 'executive-report', label: tr('Laporan Direksi', 'Executive Report'), icon: Award, section: tr('Ringkasan & Laporan', 'Overview & Reports'), shortcutNum: 2 },
+      { id: 'budget', label: tr('Rencana Anggaran', 'Budget Plan'), icon: Wallet, section: tr('Data Anggaran', 'Budget Data'), shortcutNum: 3 },
+      { id: 'forecast', label: tr('Proyeksi Anggaran', 'Budget Forecast'), icon: TrendingUp, shortcutNum: 4 },
+      { id: 'realization', label: tr('Realisasi Pengeluaran', 'Actual Spending'), icon: ReceiptText, shortcutNum: 5 },
+      { id: 'looker', label: tr('Grafik Analitik (Looker)', 'Analytics Charts (Looker)'), icon: BarChart3, section: tr('Analitik & Integrasi', 'Analytics & Sync'), shortcutNum: 6 },
       { id: 'sheets-sync', label: 'Google Sheets Sync', icon: FileSpreadsheet, shortcutNum: 7 },
-      { id: 'email-alerts', label: tr('Notifikasi Email', 'Email Alerts'), icon: Mail, badge: unreadAlertsCount, shortcutNum: 8 },
-      { id: 'users', label: tr('Manajemen Pengguna', 'User Management'), icon: Users, section: tr('Arsitektur & Keamanan', 'Architecture & Security'), shortcutNum: 9 },
-      { id: 'supabase', label: 'Supabase Backend', icon: Database },
-      { id: 'settings', label: tr('Pengaturan Sistem', 'System Settings'), icon: Settings }
+      { id: 'email-alerts', label: tr('Peringatan Email', 'Email Alerts'), icon: Mail, badge: unreadAlertsCount, shortcutNum: 8 },
+      { id: 'users', label: tr('Kelola Pengguna', 'User Management'), icon: Users, section: tr('Pengaturan & Sistem', 'System & Admin'), shortcutNum: 9 },
+      { id: 'supabase', label: tr('Database Supabase', 'Supabase Database'), icon: Database },
+      { id: 'settings', label: tr('Pengaturan', 'Settings'), icon: Settings }
     ],
     [tr, unreadAlertsCount]
   );
@@ -211,7 +211,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 type="text"
                 value={navSearch}
                 onChange={(e) => setNavSearch(e.target.value)}
-                placeholder={tr('Cari modul menu...', 'Find menu module...')}
+                placeholder={tr('Cari menu...', 'Search menu...')}
                 className={`w-full pl-8.5 pr-7 py-1.5 text-xs rounded-xl border transition-colors focus:outline-hidden dabaco-input-focus ${
                   darkMode
                     ? 'bg-slate-900/70 border-slate-800 text-slate-200 placeholder-slate-500'
@@ -223,7 +223,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   onClick={() => setNavSearch('')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                  aria-label={tr('Hapus pencarian menu', 'Clear menu search')}
+                  aria-label={tr('Hapus pencarian', 'Clear search')}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -241,7 +241,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           {visibleNavItems.length === 0 ? (
             <div className="px-3 py-6 text-center text-xs text-slate-400 dark:text-slate-500">
-              {tr('Modul tidak ditemukan', 'No matching module')}
+              {tr('Menu tidak ditemukan', 'Menu not found')}
             </div>
           ) : (
             visibleNavItems.map((item) => {
@@ -370,7 +370,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="px-1.5 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                 <span className="truncate">
-                  {tr('Enkripsi SSL End-to-End Aktif', 'End-to-End SSL Encryption On')}
+                  {tr('Koneksi Aman & Terenkripsi', 'Secure Encrypted Connection')}
                 </span>
               </div>
 
@@ -388,7 +388,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className={`text-xs font-bold truncate ${darkMode ? 'text-white' : 'text-slate-950'}`}>
-                      Admin Controller
+                      {tr('Admin HR', 'HR Admin')}
                     </p>
                     <p className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
                       {tr('HR Development · Aktif', 'HR Development · Active')}
@@ -437,7 +437,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   HR
                 </div>
                 <div className="absolute left-full ml-3 px-3 py-1.5 rounded-xl bg-slate-950 text-white text-xs font-semibold shadow-2xl border border-slate-800 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity z-50 whitespace-nowrap">
-                  Admin Controller &middot; HR Development
+                  {tr('Admin HR', 'HR Admin')} &middot; HR Development
                 </div>
               </div>
 
