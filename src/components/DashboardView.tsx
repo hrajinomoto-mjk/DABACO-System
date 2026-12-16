@@ -232,11 +232,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return map;
   }, [masterItems]);
 
-  // Filtered Datasets based on Cost Center and FY
+  // Filtered Datasets based on Cost Center and strict Fiscal Year (Apr - Mar)
   const filteredBudget = useMemo(() => {
     return budget.filter(r => {
       const matchCC = selectedCostCenter === 'ALL' || r.costCenter === selectedCostCenter;
-      const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY || String(r.year) === selectedFY;
+      const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
       return matchCC && matchFY;
     });
   }, [budget, selectedCostCenter, selectedFY]);
@@ -244,7 +244,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const filteredForecast = useMemo(() => {
     return forecast.filter(r => {
       const matchCC = selectedCostCenter === 'ALL' || r.costCenter === selectedCostCenter;
-      const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY || String(r.year) === selectedFY;
+      const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
       return matchCC && matchFY;
     });
   }, [forecast, selectedCostCenter, selectedFY]);
@@ -252,7 +252,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const filteredRealization = useMemo(() => {
     return realization.filter(r => {
       const matchCC = selectedCostCenter === 'ALL' || r.costCenter === selectedCostCenter;
-      const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY || String(r.year) === selectedFY;
+      const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
       return matchCC && matchFY;
     });
   }, [realization, selectedCostCenter, selectedFY]);
@@ -414,11 +414,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Departmental Efficiency Ranking
   const departmentalEfficiency = useMemo(() => {
     const targetBudget = budget.filter(r => {
-      return !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY || String(r.year) === selectedFY;
+      return !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
     });
 
     const targetRealization = realization.filter(r => {
-      return !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY || String(r.year) === selectedFY;
+      return !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
     });
 
     const budgetMap: Record<string, number> = {};

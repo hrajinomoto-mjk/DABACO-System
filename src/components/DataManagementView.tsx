@@ -125,7 +125,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
     return dataset.filter(row => {
       const matchCC = selectedCostCenter === 'ALL' || row.costCenter === selectedCostCenter;
       const recFY = getRecordFY(row.year, row.month);
-      const matchFY = !selectedFY || String(recFY) === selectedFY || String(row.year) === selectedFY;
+      const matchFY = !selectedFY || String(recFY) === selectedFY;
       const matchSearch = searchTerm === '' ||
         row.item.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (itemNameMap[row.item] || '').toLowerCase().includes(searchTerm.toLowerCase()) ||

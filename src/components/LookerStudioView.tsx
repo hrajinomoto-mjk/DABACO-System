@@ -84,20 +84,20 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
   const [selectedCostCenter, setSelectedCostCenter] = useState<string>('all');
   const [selectedMetric, setSelectedMetric] = useState<'all' | 'variance' | 'absorption'>('all');
 
-  // Available Fiscal Years
+  // Available Fiscal Years (calculated strictly by Apr - Mar FY cycle)
   const availableYears = useMemo(() => {
     const years = new Set<number>();
-    budget.forEach(b => years.add(b.year));
-    forecast.forEach(f => years.add(f.year));
-    realization.forEach(r => years.add(r.year));
+    budget.forEach(b => years.add(getRecordFY(b.year, b.month)));
+    forecast.forEach(f => years.add(getRecordFY(f.year, f.month)));
+    realization.forEach(r => years.add(getRecordFY(r.year, r.month)));
     return Array.from(years).sort((a, b) => b - a);
   }, [budget, forecast, realization]);
 
-  // Filtered Datasets using FY logic (April - March)
+  // Filtered Datasets using strict FY logic (April - March)
   const filteredBudget = useMemo(() => {
     return budget.filter(b => {
       const recFY = getRecordFY(b.year, b.month);
-      const matchYear = selectedFY === 'all' || String(recFY) === selectedFY || String(b.year) === selectedFY;
+      const matchYear = selectedFY === 'all' || String(recFY) === selectedFY;
       const matchCC = selectedCostCenter === 'all' || b.costCenter === selectedCostCenter;
       return matchYear && matchCC;
     });
@@ -106,7 +106,7 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
   const filteredForecast = useMemo(() => {
     return forecast.filter(f => {
       const recFY = getRecordFY(f.year, f.month);
-      const matchYear = selectedFY === 'all' || String(recFY) === selectedFY || String(f.year) === selectedFY;
+      const matchYear = selectedFY === 'all' || String(recFY) === selectedFY;
       const matchCC = selectedCostCenter === 'all' || f.costCenter === selectedCostCenter;
       return matchYear && matchCC;
     });
@@ -115,7 +115,7 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
   const filteredRealization = useMemo(() => {
     return realization.filter(r => {
       const recFY = getRecordFY(r.year, r.month);
-      const matchYear = selectedFY === 'all' || String(recFY) === selectedFY || String(r.year) === selectedFY;
+      const matchYear = selectedFY === 'all' || String(recFY) === selectedFY;
       const matchCC = selectedCostCenter === 'all' || r.costCenter === selectedCostCenter;
       return matchYear && matchCC;
     });
