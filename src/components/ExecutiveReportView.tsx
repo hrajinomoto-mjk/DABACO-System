@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Award,
   FileDown,
@@ -48,7 +48,13 @@ import {
   MonthlyComparison
 } from '../types';
 import { formatIDR, exportCSV, generateExecutivePDF } from '../utils/pdfGenerator';
-import { MONTH_NAMES, FY_MONTH_NAMES, FY_MONTH_DETAILS } from '../mockData';
+import {
+  formatCostCenterLabel,
+  getActiveCostCentersForFilter,
+  matchesCostCenterSelection,
+  normalizeCostCenterKey
+} from '../utils/categoryDetector';
+import { MONTH_NAMES, FY_MONTH_NAMES, FY_MONTH_DETAILS, getRecordFY } from '../mockData';
 import { AjinomotoLogo } from './AjinomotoLogo';
 import { ExecutivePresentationDeck } from './ExecutivePresentationDeck';
 import { DownloadConfirmModal } from './DownloadConfirmModal';
@@ -74,6 +80,7 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
 }) => {
   // Period filter: 'ALL' | 'Q1' | 'Q2' | 'Q3' | 'Q4'
   const [selectedPeriod, setSelectedPeriod] = useState<'ALL' | 'Q1' | 'Q2' | 'Q3' | 'Q4'>('ALL');
+  const [selectedFY, setSelectedFY] = useState<string>('2026');
   const [selectedCostCenter, setSelectedCostCenter] = useState<string>('ALL');
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [isPresentationMode, setIsPresentationMode] = useState(false);
@@ -84,6 +91,21 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
     description: string;
     count?: number;
   } | null>(null);
+
+  const availableFYs = useMemo(() => {
+    const years = new Set<number>();
+    budget.forEach(b => years.add(getRecordFY(b.year, b.month)));
+    forecast.forEach(f => years.add(getRecordFY(f.year, f.month)));
+    realization.forEach(r => years.add(getRecordFY(r.year, r.month)));
+    if (years.size === 0) years.add(2026);
+    return Array.from(years).sort((a, b) => a - b);
+  }, [budget, forecast, realization]);
+
+  useEffect(() => {
+    if (availableFYs.length > 0 && !availableFYs.includes(Number(selectedFY))) {
+      setSelectedFY(String(availableFYs[availableFYs.length - 1]));
+    }
+  }, [availableFYs, selectedFY]);
 
   // Month mapping based on period (Fiscal Year starts in April: Q1: Apr-Jun, Q2: Jul-Sep, Q3: Oct-Dec, Q4: Jan-Mar next year)
   const periodMonths = useMemo(() => {
@@ -96,30 +118,38 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
     }
   }, [selectedPeriod]);
 
-  // Filtered dataset
+  const activeCostCenters = useMemo(
+    () => getActiveCostCentersForFilter(budget, forecast, realization, costCenters),
+    [budget, forecast, realization, costCenters]
+  );
+
+  // Filtered dataset (strictly scoped by FY, Period, and Cost Center)
   const filteredBudget = useMemo(() => {
     return budget.filter(r => {
+      const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
       const matchMonth = selectedPeriod === 'ALL' || periodMonths.some(m => r.month.toLowerCase().startsWith(m.toLowerCase()));
-      const matchCC = selectedCostCenter === 'ALL' || r.costCenter === selectedCostCenter;
-      return matchMonth && matchCC;
+      const matchCC = matchesCostCenterSelection(r.costCenter, selectedCostCenter, activeCostCenters);
+      return matchFY && matchMonth && matchCC;
     });
-  }, [budget, selectedPeriod, periodMonths, selectedCostCenter]);
+  }, [budget, selectedFY, selectedPeriod, periodMonths, selectedCostCenter, activeCostCenters]);
 
   const filteredForecast = useMemo(() => {
     return forecast.filter(r => {
+      const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
       const matchMonth = selectedPeriod === 'ALL' || periodMonths.some(m => r.month.toLowerCase().startsWith(m.toLowerCase()));
-      const matchCC = selectedCostCenter === 'ALL' || r.costCenter === selectedCostCenter;
-      return matchMonth && matchCC;
+      const matchCC = matchesCostCenterSelection(r.costCenter, selectedCostCenter, activeCostCenters);
+      return matchFY && matchMonth && matchCC;
     });
-  }, [forecast, selectedPeriod, periodMonths, selectedCostCenter]);
+  }, [forecast, selectedFY, selectedPeriod, periodMonths, selectedCostCenter, activeCostCenters]);
 
   const filteredRealization = useMemo(() => {
     return realization.filter(r => {
+      const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
       const matchMonth = selectedPeriod === 'ALL' || periodMonths.some(m => r.month.toLowerCase().startsWith(m.toLowerCase()));
-      const matchCC = selectedCostCenter === 'ALL' || r.costCenter === selectedCostCenter;
-      return matchMonth && matchCC;
+      const matchCC = matchesCostCenterSelection(r.costCenter, selectedCostCenter, activeCostCenters);
+      return matchFY && matchMonth && matchCC;
     });
-  }, [realization, selectedPeriod, periodMonths, selectedCostCenter]);
+  }, [realization, selectedFY, selectedPeriod, periodMonths, selectedCostCenter, activeCostCenters]);
 
   // Core Financial Aggregates
   const totalBudget = useMemo(() => filteredBudget.reduce((sum, r) => sum + (r.amount || 0), 0), [filteredBudget]);
@@ -147,12 +177,12 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
     });
   }, [periodMonths, filteredBudget, filteredForecast, filteredRealization]);
 
-  // Department / Cost Center Matrix
+  // Department / Cost Center Matrix (canonically grouped)
   const departmentPerformance = useMemo(() => {
-    return costCenters.map(cc => {
-      const bAmt = filteredBudget.filter(r => r.costCenter === cc.code).reduce((s, r) => s + r.amount, 0);
-      const fAmt = filteredForecast.filter(r => r.costCenter === cc.code).reduce((s, r) => s + r.amount, 0);
-      const aAmt = filteredRealization.filter(r => r.costCenter === cc.code).reduce((s, r) => s + r.amount, 0);
+    return activeCostCenters.map(cc => {
+      const bAmt = filteredBudget.filter(r => cc.matchKeys.includes(normalizeCostCenterKey(r.costCenter))).reduce((s, r) => s + r.amount, 0);
+      const fAmt = filteredForecast.filter(r => cc.matchKeys.includes(normalizeCostCenterKey(r.costCenter))).reduce((s, r) => s + r.amount, 0);
+      const aAmt = filteredRealization.filter(r => cc.matchKeys.includes(normalizeCostCenterKey(r.costCenter))).reduce((s, r) => s + r.amount, 0);
       const diff = aAmt - fAmt;
       const rate = fAmt > 0 ? (aAmt / fAmt) * 100 : 0;
 
@@ -162,7 +192,7 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
 
       return {
         code: cc.code,
-        name: cc.name,
+        name: cc.label,
         department: cc.department,
         headOfDept: cc.headOfDept,
         budget: bAmt,
@@ -174,35 +204,46 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
       };
     }).filter(d => d.budget > 0 || d.forecast > 0 || d.actual > 0)
       .sort((a, b) => b.budget - a.budget);
-  }, [costCenters, filteredBudget, filteredForecast, filteredRealization]);
+  }, [activeCostCenters, filteredBudget, filteredForecast, filteredRealization]);
 
-  // Pos Item breakdown (Top Expense Items)
+  // Pos Item breakdown (Top Expense Items - normalized & mapped to MasterItem display names)
   const itemAnalysis = useMemo(() => {
-    const map: Record<string, { budget: number; forecast: number; actual: number }> = {};
+    const itemNameMap: Record<string, string> = {};
+    masterItems.forEach(mi => {
+      const key = normalizeCostCenterKey(mi.code);
+      if (key && !itemNameMap[key]) itemNameMap[key] = mi.name;
+    });
+
+    const map: Record<string, { rawLabel: string; budget: number; forecast: number; actual: number }> = {};
+
+    const ensureBucket = (rawItem?: string) => {
+      const raw = (rawItem || '').trim() || 'Biaya Operasional Lainnya';
+      const key = normalizeCostCenterKey(raw) || 'LAINNYA';
+      if (!map[key]) map[key] = { rawLabel: raw, budget: 0, forecast: 0, actual: 0 };
+      return key;
+    };
 
     filteredBudget.forEach(r => {
-      const item = r.item || 'Biaya Operasional Lainnya';
-      if (!map[item]) map[item] = { budget: 0, forecast: 0, actual: 0 };
-      map[item].budget += r.amount;
+      const key = ensureBucket(r.item);
+      map[key].budget += r.amount;
     });
 
     filteredForecast.forEach(r => {
-      const item = r.item || 'Biaya Operasional Lainnya';
-      if (!map[item]) map[item] = { budget: 0, forecast: 0, actual: 0 };
-      map[item].forecast += r.amount;
+      const key = ensureBucket(r.item);
+      map[key].forecast += r.amount;
     });
 
     filteredRealization.forEach(r => {
-      const item = r.item || 'Biaya Operasional Lainnya';
-      if (!map[item]) map[item] = { budget: 0, forecast: 0, actual: 0 };
-      map[item].actual += r.amount;
+      const key = ensureBucket(r.item);
+      map[key].actual += r.amount;
     });
 
-    return Object.entries(map).map(([item, vals]) => {
+    return Object.entries(map).map(([key, vals]) => {
+      const displayName = itemNameMap[key] || vals.rawLabel;
       const rate = vals.forecast > 0 ? (vals.actual / vals.forecast) * 100 : 0;
       return {
-        category: item, // passed to PresentationDeck item card
-        item,
+        category: displayName, // passed to PresentationDeck item card
+        item: displayName,
         budget: vals.budget,
         forecast: vals.forecast,
         actual: vals.actual,
@@ -210,7 +251,13 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
         rate
       };
     }).sort((a, b) => b.actual - a.actual);
-  }, [filteredBudget, filteredForecast, filteredRealization]);
+  }, [filteredBudget, filteredForecast, filteredRealization, masterItems]);
+
+  const fyNum = Number(selectedFY) || 2026;
+  const selectedCCLabel =
+    selectedCostCenter === 'ALL'
+      ? 'Seluruh Departemen Pabrik Mojokerto'
+      : activeCostCenters.find(cc => cc.code === selectedCostCenter)?.label || formatCostCenterLabel(selectedCostCenter);
 
   // Derived payload for PDF export
   const handleExportPDF = () => {
@@ -231,13 +278,27 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
       actual: m.Realisasi
     }));
 
+    const categoriesPayload =
+      selectedCostCenter === 'ALL'
+        ? departmentPerformance.map(d => ({
+            category: d.name,
+            budget: d.budget,
+            forecast: d.forecast,
+            realization: d.actual,
+            diffFB: d.budget - d.forecast,
+            diffFR: d.forecast - d.actual,
+            usage: d.absorptionRate,
+            remarks: []
+          }))
+        : [];
+
     generateExecutivePDF({
-      periodLabel: selectedPeriod === 'ALL' ? 'FY 2026 Penuh (Apr 2026 – Mar 2027)' : `FY 2026 Kuartal ${selectedPeriod} (${selectedPeriod === 'Q1' ? 'Apr–Jun' : selectedPeriod === 'Q2' ? 'Jul–Sep' : selectedPeriod === 'Q3' ? 'Oct–Dec' : 'Jan–Mar (+1)'})`,
-      filterLabel: selectedCostCenter === 'ALL' ? 'Seluruh Departemen Pabrik Mojokerto' : `Departemen: ${selectedCostCenter}`,
+      periodLabel: selectedPeriod === 'ALL' ? `FY ${fyNum} Penuh (Apr ${fyNum} – Mar ${fyNum + 1})` : `FY ${fyNum} Kuartal ${selectedPeriod} (${selectedPeriod === 'Q1' ? 'Apr–Jun' : selectedPeriod === 'Q2' ? 'Jul–Sep' : selectedPeriod === 'Q3' ? 'Oct–Dec' : 'Jan–Mar (+1)'})`,
+      filterLabel: selectedCostCenter === 'ALL' ? selectedCCLabel : `Departemen: ${selectedCCLabel}`,
       totalBudget,
       totalForecast,
       totalActual,
-      categories: [],
+      categories: categoriesPayload,
       items: itemsPayload,
       monthlyData: monthlyPayload,
       darkTheme: darkMode
@@ -247,12 +308,12 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
   };
 
   const requestExportPDF = () => {
-    const periodLabel = selectedPeriod === 'ALL' ? 'FY2026' : `FY2026_${selectedPeriod}`;
+    const periodLabel = selectedPeriod === 'ALL' ? `FY${fyNum}` : `FY${fyNum}_${selectedPeriod}`;
     setConfirmDownloadState({
       isOpen: true,
       type: 'pdf',
       fileName: `Dossier_Eksekutif_Ajinomoto_${periodLabel}_${selectedCostCenter}.pdf`,
-      description: `Dossier Laporan Eksekutif Keuangan PT Ajinomoto Indonesia untuk Periode ${selectedPeriod === 'ALL' ? 'FY 2026 Penuh' : `Kuartal ${selectedPeriod}`} (${selectedCostCenter === 'ALL' ? 'Seluruh Departemen Pabrik' : selectedCostCenter}).`,
+      description: `Dossier Laporan Eksekutif Keuangan PT Ajinomoto Indonesia untuk Periode ${selectedPeriod === 'ALL' ? `FY ${fyNum} Penuh` : `FY ${fyNum} Kuartal ${selectedPeriod}`} (${selectedCCLabel}).`,
       count: monthlyChartData.length
     });
   };
@@ -261,15 +322,15 @@ export const ExecutiveReportView: React.FC<ExecutiveReportViewProps> = ({
     setConfirmDownloadState({
       isOpen: true,
       type: 'csv',
-      fileName: `dabaco_rekap_eksekutif_${selectedPeriod}_${new Date().toISOString().slice(0, 10)}.csv`,
-      description: 'Ekspor berkas spreadsheet CSV komprehensif seluruh transaksi Budget Plan, Forecast, dan Realisasi.',
-      count: budget.length + forecast.length + realization.length
+      fileName: `dabaco_rekap_eksekutif_FY${fyNum}_${selectedPeriod}_${new Date().toISOString().slice(0, 10)}.csv`,
+      description: 'Ekspor berkas spreadsheet CSV transaksi Budget Plan, Forecast, dan Realisasi sesuai filter aktif.',
+      count: filteredBudget.length + filteredForecast.length + filteredRealization.length
     });
   };
 
   // Copy structured executive briefing to clipboard
   const handleCopyExecutiveSummary = () => {
-    const periodLabel = selectedPeriod === 'ALL' ? 'YTD 2026' : selectedPeriod;
+    const periodLabel = selectedPeriod === 'ALL' ? `FY ${fyNum} (Apr ${fyNum}–Mar ${fyNum + 1})` : `FY ${fyNum} ${selectedPeriod}`;
     const summaryText = `*PT AJINOMOTO INDONESIA - EXECUTIVE BRIEFING FOR TOP MANAGEMENT*
 Laporan: DABACO Financial & Budget Execution Control (${periodLabel})
 Pabrik Mojokerto | Tanggal: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -318,7 +379,7 @@ _Dokumen Dihasilkan Otomatis oleh Sistem DABACO v2.4_`;
                   CONFIDENTIAL &bull; TOP MANAGEMENT
                 </span>
                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                  REF: AJN/BOD-DABACO/2026/FIN-Q3
+                  REF: AJN/BOD-DABACO/FY{fyNum}/FIN-{selectedPeriod === 'ALL' ? 'FY' : selectedPeriod}
                 </span>
               </div>
               <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white mt-1.5">
@@ -370,13 +431,28 @@ _Dokumen Dihasilkan Otomatis oleh Sistem DABACO v2.4_`;
           </div>
         </div>
 
-        {/* Filter Controls (Horizon & Department) - Fully Responsive */}
+        {/* Filter Controls (FY, Horizon & Department) - Fully Responsive */}
         <div className="pt-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 sm:gap-4">
-          {/* Horizon Waktu */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-              <Calendar className="w-3.5 h-3.5 text-red-600 dark:text-red-500" /> Horizon Waktu:
-            </span>
+          {/* Horizon Waktu & Tahun Fiskal */}
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
+                <Calendar className="w-3.5 h-3.5 text-red-600 dark:text-red-500" /> FY:
+              </span>
+              <select
+                value={selectedFY}
+                onChange={(e) => setSelectedFY(e.target.value)}
+                className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer"
+                title="Pilih Tahun Fiskal (Apr – Mar)"
+              >
+                {availableFYs.map(fy => (
+                  <option key={fy} value={String(fy)}>
+                    FY {fy} (Apr {fy}–Mar {fy + 1})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 max-w-full overflow-x-auto">
               {([
                 { id: 'ALL', full: 'FY Penuh (Apr–Mar)', short: 'FY Penuh' },
@@ -415,9 +491,9 @@ _Dokumen Dihasilkan Otomatis oleh Sistem DABACO v2.4_`;
                 title="Filter Data per Departemen / Cost Center"
               >
                 <option value="ALL">Semua Departemen (Pabrik Mojokerto)</option>
-                {costCenters.map(cc => (
+                {activeCostCenters.map(cc => (
                   <option key={cc.code} value={cc.code}>
-                    {cc.code} - {cc.name}
+                    {cc.label}
                   </option>
                 ))}
               </select>
@@ -751,7 +827,7 @@ _Dokumen Dihasilkan Otomatis oleh Sistem DABACO v2.4_`;
                     <p className="text-[11px] text-slate-500 font-mono">{dept.code} &bull; {dept.department}</p>
                   </td>
                   <td className="py-3.5 px-3 font-medium text-slate-700 dark:text-slate-300">
-                    Human Resources Dept.
+                    {dept.department || 'Human Resources Dept.'}
                   </td>
                   <td className="py-3.5 px-3 text-right font-medium text-slate-600 dark:text-slate-400">
                     {formatIDR(dept.budget)}
@@ -850,8 +926,8 @@ _Dokumen Dihasilkan Otomatis oleh Sistem DABACO v2.4_`;
         initialDarkMode={darkMode}
         periodLabel={
           selectedPeriod === 'ALL'
-            ? 'FY 2026 Penuh (Apr 2026 – Mar 2027)'
-            : `FY 2026 Kuartal ${selectedPeriod} (${
+            ? `FY ${fyNum} Penuh (Apr ${fyNum} – Mar ${fyNum + 1})`
+            : `FY ${fyNum} Kuartal ${selectedPeriod} (${
                 selectedPeriod === 'Q1'
                   ? 'Apr–Jun'
                   : selectedPeriod === 'Q2'
@@ -865,7 +941,7 @@ _Dokumen Dihasilkan Otomatis oleh Sistem DABACO v2.4_`;
         selectedCostCenterLabel={
           selectedCostCenter === 'ALL'
             ? 'Semua Departemen (Pabrik Mojokerto)'
-            : costCenters.find(cc => cc.code === selectedCostCenter)?.name || selectedCostCenter
+            : selectedCCLabel
         }
         totalBudget={totalBudget}
         totalForecast={totalForecast}
@@ -885,7 +961,7 @@ _Dokumen Dihasilkan Otomatis oleh Sistem DABACO v2.4_`;
           if (confirmDownloadState?.type === 'pdf') {
             handleExportPDF();
           } else if (confirmDownloadState?.type === 'csv') {
-            exportCSV(budget, forecast, realization);
+            exportCSV(filteredBudget, filteredForecast, filteredRealization);
           }
           setConfirmDownloadState(null);
         }}

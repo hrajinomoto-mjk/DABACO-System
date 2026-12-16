@@ -738,7 +738,7 @@ export function downloadUnifiedExcelTemplate({
   const wb = XLSX.utils.book_new();
 
   const itemMap = new Map<string, MasterItem>();
-  masterItems.forEach(it => itemMap.set(it.code.toUpperCase(), it));
+  masterItems.forEach(it => itemMap.set((it.code || '').trim().toUpperCase(), it));
 
   const headers = [
     'Tahun',
@@ -769,10 +769,12 @@ export function downloadUnifiedExcelTemplate({
     const combinedMap = new Map<string, CombinedBucket>();
     const getBucket = (year: number, month: string, cc: string, item: string): CombinedBucket => {
       const normM = normalizeMonth(month) || month;
-      const key = `${year}|${normM}|${cc.toUpperCase()}|${item.toUpperCase()}`;
+      const cleanCC = (cc || '').trim();
+      const cleanItem = (item || '').trim();
+      const key = `${year}|${normM}|${cleanCC.toUpperCase()}|${cleanItem.toUpperCase()}`;
       let b = combinedMap.get(key);
       if (!b) {
-        b = { year, month: normM, costCenter: cc, item, budget: '', forecast: '', realizations: [] };
+        b = { year, month: normM, costCenter: cleanCC, item: cleanItem, budget: '', forecast: '', realizations: [] };
         combinedMap.set(key, b);
       }
       return b;
@@ -803,7 +805,7 @@ export function downloadUnifiedExcelTemplate({
     });
 
     sortedBuckets.forEach(bucket => {
-      const itemLabel = itemMap.get(bucket.item.toUpperCase())?.name || '';
+      const itemLabel = itemMap.get(bucket.item.trim().toUpperCase())?.name || '';
       if (bucket.realizations.length === 0) {
         dataRows.push([
           bucket.year,

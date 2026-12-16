@@ -398,7 +398,41 @@ export async function fetchDatabaseFromSupabase(config: SupabaseConfig): Promise
   }
 
   try {
-    // Fetch all tables in parallel (including app_users with graceful fallback if table not yet created)
+    const fetchAllRows = async (
+      table: string,
+      orderColumn: string,
+      ascending: boolean,
+      optional = false
+    ): Promise<{ data: any[]; error: any }> => {
+      const pageSize = 1000;
+      const allRows: any[] = [];
+      let from = 0;
+
+      while (true) {
+        const { data, error } = await client
+          .from(table)
+          .select('*')
+          .order(orderColumn, { ascending })
+          .range(from, from + pageSize - 1);
+
+        if (error) {
+          if (optional) return { data: [], error };
+          return { data: [], error };
+        }
+
+        const chunk = Array.isArray(data) ? data : [];
+        allRows.push(...chunk);
+
+        if (chunk.length < pageSize) {
+          break;
+        }
+        from += pageSize;
+      }
+
+      return { data: allRows, error: null };
+    };
+
+    // Fetch all tables in parallel (paginated beyond 1,000 rows, including app_users with graceful fallback)
     const [
       costCentersRes,
       masterItemsRes,
@@ -407,12 +441,12 @@ export async function fetchDatabaseFromSupabase(config: SupabaseConfig): Promise
       realizationRes,
       usersRes
     ] = await Promise.all([
-      client.from('master_cost_center').select('*').order('code', { ascending: true }),
-      client.from('master_items').select('*').order('code', { ascending: true }),
-      client.from('budget_plan').select('*').order('created_at', { ascending: true }),
-      client.from('forecast').select('*').order('created_at', { ascending: true }),
-      client.from('realization').select('*').order('tanggal', { ascending: false }),
-      client.from('app_users').select('*').order('created_at', { ascending: true })
+      fetchAllRows('master_cost_center', 'code', true),
+      fetchAllRows('master_items', 'code', true),
+      fetchAllRows('budget_plan', 'created_at', true),
+      fetchAllRows('forecast', 'created_at', true),
+      fetchAllRows('realization', 'tanggal', false),
+      fetchAllRows('app_users', 'created_at', true, true)
     ]);
 
     // Check for schema or connection errors on core financial tables
@@ -712,56 +746,58 @@ export async function pushDatabaseToSupabase(
   }
 
   try {
-    // 1. Prepare cost centers with intelligent lookup and length safety (max 32 chars for VARCHAR(32) compatibility)
+    // 1. Prepare cost centers with exact case-insensitive lookup (up to 128 chars for VARCHAR(128) schema)
     onProgress?.('Menyiapkan Master Cost Center...');
-    const codeLookup = new Map<string, string>(); // identifier -> safeCode
+    const codeLookup = new Map<string, string>(); // normalized identifier -> canonical safeCode
     const resolvedCostCenterMap = new Map<string, MasterCostCenter>();
+    const normalizeLookupKey = (val: string) => val.trim().replace(/\s+/g, ' ').toLowerCase();
 
     // Register known master cost centers first
     data.costCenters.forEach(cc => {
       const rawCode = (cc.code || '').trim();
-      const safeCode = (rawCode.length > 32 ? rawCode.slice(0, 32) : rawCode) || 'CC001';
-      const safeName = (cc.name || safeCode).trim().slice(0, 128);
-      const safeDept = (cc.department || 'HR & GA Department').trim().slice(0, 64);
+      const safeCode = (rawCode.length > 128 ? rawCode.slice(0, 128) : rawCode) || 'CC001';
+      const rawName = (cc.name || '').trim();
+      const cleanName =
+        !rawName || normalizeLookupKey(rawName) === `cost center ${normalizeLookupKey(safeCode)}`
+          ? safeCode
+          : rawName;
+      const safeName = cleanName.slice(0, 255);
+      const safeDept = (cc.department || 'HR & GA Department').trim().slice(0, 128);
       const safeHead = cc.headOfDept ? cc.headOfDept.trim().slice(0, 128) : null;
 
-      codeLookup.set(rawCode.toLowerCase(), safeCode);
-      if (cc.name) codeLookup.set(cc.name.trim().toLowerCase(), safeCode);
+      codeLookup.set(normalizeLookupKey(rawCode), safeCode);
+      if (cleanName && normalizeLookupKey(cleanName) !== normalizeLookupKey(rawCode)) {
+        codeLookup.set(normalizeLookupKey(cleanName), safeCode);
+      }
 
-      resolvedCostCenterMap.set(safeCode, {
-        code: safeCode,
-        name: safeName,
-        department: safeDept,
-        headOfDept: safeHead || undefined
-      });
+      if (!resolvedCostCenterMap.has(normalizeLookupKey(safeCode))) {
+        resolvedCostCenterMap.set(normalizeLookupKey(safeCode), {
+          code: safeCode,
+          name: safeName,
+          department: safeDept,
+          headOfDept: safeHead || undefined
+        });
+      }
     });
 
-    // Helper to resolve any cost center string into a valid <= 32 char code
+    // Helper to resolve any cost center string into a valid <= 128 char code without artificial truncation
     const resolveSafeCostCenter = (rawCC: string): string => {
       if (!rawCC || !rawCC.trim()) return 'HR001';
       const trimmed = rawCC.trim();
-      const lower = trimmed.toLowerCase();
+      const lower = normalizeLookupKey(trimmed);
 
-      // Check direct match
+      // Check exact case-insensitive match
       if (codeLookup.has(lower)) {
         return codeLookup.get(lower)!;
       }
 
-      // Check partial name or code match
-      for (const [knownKey, targetCode] of codeLookup.entries()) {
-        if (knownKey.length >= 4 && (lower.includes(knownKey) || knownKey.includes(lower))) {
-          codeLookup.set(lower, targetCode);
-          return targetCode;
-        }
-      }
-
-      // If code is within 32 chars, use it directly
-      if (trimmed.length <= 32) {
+      // If code is within 128 chars, use it directly without "Cost Center " prefix fabrication
+      if (trimmed.length <= 128) {
         codeLookup.set(lower, trimmed);
-        if (!resolvedCostCenterMap.has(trimmed)) {
-          resolvedCostCenterMap.set(trimmed, {
+        if (!resolvedCostCenterMap.has(lower)) {
+          resolvedCostCenterMap.set(lower, {
             code: trimmed,
-            name: `Cost Center ${trimmed}`.slice(0, 128),
+            name: trimmed.slice(0, 255),
             department: 'HR & GA Department',
             headOfDept: 'Manager'
           });
@@ -769,73 +805,58 @@ export async function pushDatabaseToSupabase(
         return trimmed;
       }
 
-      // If code exceeds 32 characters (e.g. descriptive department name from CSV):
-      // Generate a deterministic safe slug <= 32 chars
-      let hash = 0;
-      for (let i = 0; i < trimmed.length; i++) {
-        hash = ((hash << 5) - hash) + trimmed.charCodeAt(i);
-        hash |= 0;
-      }
-      const hashStr = Math.abs(hash).toString(36).toUpperCase().slice(0, 5);
-      const words = trimmed.split(/[\s_\-/]+/).filter(Boolean);
-      const prefix = words.map(w => w[0].toUpperCase()).join('').slice(0, 6) || 'CC';
-      const safeSlug = `${prefix}-${trimmed.slice(0, 18).toUpperCase().replace(/[^A-Z0-9]/g, '')}-${hashStr}`.slice(0, 32);
-
-      codeLookup.set(lower, safeSlug);
-      if (!resolvedCostCenterMap.has(safeSlug)) {
-        resolvedCostCenterMap.set(safeSlug, {
-          code: safeSlug,
-          name: trimmed.slice(0, 128), // Keep full original descriptive text in name
+      // Fallback only when exceeding 128 characters
+      const safeCode = trimmed.slice(0, 128);
+      codeLookup.set(lower, safeCode);
+      if (!resolvedCostCenterMap.has(normalizeLookupKey(safeCode))) {
+        resolvedCostCenterMap.set(normalizeLookupKey(safeCode), {
+          code: safeCode,
+          name: trimmed.slice(0, 255),
           department: 'HR & GA Department',
           headOfDept: 'Manager'
         });
       }
-      return safeSlug;
+      return safeCode;
     };
 
-    // 2. Prepare master items with intelligent lookup (max 64 chars for VARCHAR(64) compatibility)
+    // 2. Prepare master items with exact case-insensitive lookup (max 128 chars for VARCHAR(128) schema)
     onProgress?.('Menyiapkan Master Items & Biaya...');
     const itemLookup = new Map<string, string>();
     const resolvedItemMap = new Map<string, MasterItem>();
 
     data.masterItems.forEach(it => {
       const rawCode = (it.code || '').trim();
-      const safeCode = (rawCode.length > 64 ? rawCode.slice(0, 64) : rawCode) || 'ITEM001';
+      const safeCode = (rawCode.length > 128 ? rawCode.slice(0, 128) : rawCode) || 'ITEM001';
       const safeName = (it.name || safeCode).trim().slice(0, 255);
       const safeCategory = (it.category || 'Operasional').trim().slice(0, 128);
       const safeStatus = (it.status === 'Inactive' ? 'Inactive' : 'Active') as 'Active' | 'Inactive';
 
-      itemLookup.set(rawCode.toLowerCase(), safeCode);
-      if (it.name) itemLookup.set(it.name.trim().toLowerCase(), safeCode);
+      itemLookup.set(normalizeLookupKey(rawCode), safeCode);
+      if (it.name) itemLookup.set(normalizeLookupKey(it.name), safeCode);
 
-      resolvedItemMap.set(safeCode, {
-        code: safeCode,
-        name: safeName,
-        category: safeCategory,
-        status: safeStatus
-      });
+      if (!resolvedItemMap.has(normalizeLookupKey(safeCode))) {
+        resolvedItemMap.set(normalizeLookupKey(safeCode), {
+          code: safeCode,
+          name: safeName,
+          category: safeCategory,
+          status: safeStatus
+        });
+      }
     });
 
     const resolveSafeItem = (rawItem: string): string => {
       if (!rawItem || !rawItem.trim()) return 'HR001EDUCATIONFEETRAINING';
       const trimmed = rawItem.trim();
-      const lower = trimmed.toLowerCase();
+      const lower = normalizeLookupKey(trimmed);
 
       if (itemLookup.has(lower)) {
         return itemLookup.get(lower)!;
       }
 
-      for (const [knownKey, targetCode] of itemLookup.entries()) {
-        if (knownKey.length >= 5 && (lower.includes(knownKey) || knownKey.includes(lower))) {
-          itemLookup.set(lower, targetCode);
-          return targetCode;
-        }
-      }
-
-      const safeCode = trimmed.slice(0, 64);
+      const safeCode = trimmed.slice(0, 128);
       itemLookup.set(lower, safeCode);
-      if (!resolvedItemMap.has(safeCode)) {
-        resolvedItemMap.set(safeCode, {
+      if (!resolvedItemMap.has(normalizeLookupKey(safeCode))) {
+        resolvedItemMap.set(normalizeLookupKey(safeCode), {
           code: safeCode,
           name: trimmed.slice(0, 255),
           category: 'Operasional',
@@ -893,6 +914,9 @@ export async function pushDatabaseToSupabase(
       }
       if (rawMsg.toLowerCase().includes('violates row-level security policy') || rawMsg.toLowerCase().includes('row-level security')) {
         return new Error(`Gagal push ${table}: new row violates row-level security policy for table "${table}". Database Supabase Anda memblokir izin simpan karena pembatasan Row-Level Security (RLS).`);
+      }
+      if (rawMsg.toLowerCase().includes('value too long for type character varying')) {
+        return new Error(`Gagal push ${table}: Kolom di database Supabase masih menggunakan batas karakter lama (VARCHAR 32). Jalankan skrip Master All-In-One Fix di menu Database Supabase agar kapasitas kolom diperbesar ke VARCHAR(128).`);
       }
       return new Error(`Gagal push ${table}: ${rawMsg}`);
     };
@@ -967,9 +991,9 @@ export async function pushDatabaseToSupabase(
 
     // Upload cost centers
     const costCenterRows = Array.from(resolvedCostCenterMap.values()).map(cc => ({
-      code: cc.code.slice(0, 32),
-      name: cc.name.slice(0, 128),
-      department: cc.department.slice(0, 64),
+      code: cc.code.slice(0, 128),
+      name: cc.name.slice(0, 255),
+      department: cc.department.slice(0, 128),
       head_of_dept: cc.headOfDept ? cc.headOfDept.slice(0, 128) : null
     }));
 
@@ -980,7 +1004,7 @@ export async function pushDatabaseToSupabase(
 
     // Upload master items
     const itemRows = Array.from(resolvedItemMap.values()).map(it => ({
-      code: it.code.slice(0, 64),
+      code: it.code.slice(0, 128),
       name: it.name.slice(0, 255),
       category: it.category.slice(0, 128),
       status: it.status || 'Active'

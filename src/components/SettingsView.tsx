@@ -36,6 +36,7 @@ import { createEncryptedBackup } from '../utils/encryption';
 import { SYSTEM_THEMES, ThemeId, getThemeById } from '../utils/themes';
 import { useLanguage } from '../contexts/LanguageContext';
 import { SUPPORTED_LANGUAGES, Language } from '../utils/i18n';
+import { normalizeCostCenterKey } from '../utils/categoryDetector';
 
 interface SettingsViewProps {
   darkMode: boolean;
@@ -266,14 +267,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setDeletingCC(null);
   };
 
-  // Calculate unique items count for each Cost Center across transaction tables
+  // Calculate unique items count for each Cost Center across transaction tables (case-insensitive)
   const costCenterUsageMap = useMemo(() => {
     const map = new Map<string, Set<string>>();
     const addToMap = (cc: string, item: string) => {
       if (!cc || !item) return;
-      const key = cc.trim();
+      const key = normalizeCostCenterKey(cc);
+      const itemKey = normalizeCostCenterKey(item);
+      if (!key || !itemKey) return;
       if (!map.has(key)) map.set(key, new Set());
-      map.get(key)!.add(item.trim());
+      map.get(key)!.add(itemKey);
     };
 
     budgetData.forEach(b => addToMap(b.costCenter, b.item));
@@ -1066,7 +1069,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               ) : (
                 filteredCostCenters.map((cc) => {
                   const isAjinex = cc.code.toUpperCase().includes('HRX') || cc.department.toLowerCase().includes('ajinex');
-                  const usedItemCount = costCenterUsageMap.get(cc.code)?.size || 0;
+                  const usedItemCount = costCenterUsageMap.get(normalizeCostCenterKey(cc.code))?.size || 0;
 
                   return (
                     <tr key={cc.code} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">

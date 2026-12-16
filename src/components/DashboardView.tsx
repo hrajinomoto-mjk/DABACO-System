@@ -57,6 +57,12 @@ import { AjinomotoLogo } from './AjinomotoLogo';
 import { DownloadConfirmModal } from './DownloadConfirmModal';
 import { useLanguage } from '../contexts/LanguageContext';
 import { motion } from 'motion/react';
+import {
+  formatCostCenterLabel,
+  getActiveCostCentersForFilter,
+  matchesCostCenterSelection,
+  normalizeCostCenterKey
+} from '../utils/categoryDetector';
 
 const formatCompactIDR = (val: number) => {
   if (Math.abs(val) >= 1000000000) {
@@ -223,39 +229,79 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return () => window.removeEventListener('dabaco-open-pdf-modal', handleOpenPdf);
   }, []);
 
-  // Item code to display name mapping
+  // Item code (normalized) to display name mapping
   const itemNameMap = useMemo(() => {
     const map: Record<string, string> = {};
     masterItems.forEach(mi => {
-      map[mi.code] = mi.name;
+      const key = normalizeCostCenterKey(mi.code);
+      if (key && !map[key]) {
+        map[key] = mi.name;
+      }
     });
     return map;
   }, [masterItems]);
 
+  // Available Fiscal Years derived directly from active database records
+  const availableFYs = useMemo(() => {
+    const years = new Set<number>();
+    budget.forEach(b => years.add(getRecordFY(b.year, b.month)));
+    forecast.forEach(f => years.add(getRecordFY(f.year, f.month)));
+    realization.forEach(r => years.add(getRecordFY(r.year, r.month)));
+    if (years.size === 0) years.add(2026);
+    return Array.from(years).sort((a, b) => a - b);
+  }, [budget, forecast, realization]);
+
+  // Keep selectedFY aligned with available database FYs
+  useEffect(() => {
+    if (availableFYs.length > 0 && !availableFYs.includes(Number(selectedFY))) {
+      setSelectedFY(String(availableFYs[availableFYs.length - 1]));
+    }
+  }, [availableFYs, selectedFY]);
+
+  // Active Cost Centers synchronized strictly with loaded database records
+  const activeCostCenters = useMemo(
+    () => getActiveCostCentersForFilter(budget, forecast, realization, costCenters),
+    [budget, forecast, realization, costCenters]
+  );
+
+  // Reset selected Cost Center if it no longer exists in the active database
+  useEffect(() => {
+    if (
+      selectedCostCenter !== 'ALL' &&
+      !activeCostCenters.some(
+        cc =>
+          cc.code === selectedCostCenter ||
+          cc.matchKeys.includes(normalizeCostCenterKey(selectedCostCenter))
+      )
+    ) {
+      setSelectedCostCenter('ALL');
+    }
+  }, [activeCostCenters, selectedCostCenter]);
+
   // Filtered Datasets based on Cost Center and strict Fiscal Year (Apr - Mar)
   const filteredBudget = useMemo(() => {
     return budget.filter(r => {
-      const matchCC = selectedCostCenter === 'ALL' || r.costCenter === selectedCostCenter;
+      const matchCC = matchesCostCenterSelection(r.costCenter, selectedCostCenter, activeCostCenters);
       const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
       return matchCC && matchFY;
     });
-  }, [budget, selectedCostCenter, selectedFY]);
+  }, [budget, selectedCostCenter, selectedFY, activeCostCenters]);
 
   const filteredForecast = useMemo(() => {
     return forecast.filter(r => {
-      const matchCC = selectedCostCenter === 'ALL' || r.costCenter === selectedCostCenter;
+      const matchCC = matchesCostCenterSelection(r.costCenter, selectedCostCenter, activeCostCenters);
       const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
       return matchCC && matchFY;
     });
-  }, [forecast, selectedCostCenter, selectedFY]);
+  }, [forecast, selectedCostCenter, selectedFY, activeCostCenters]);
 
   const filteredRealization = useMemo(() => {
     return realization.filter(r => {
-      const matchCC = selectedCostCenter === 'ALL' || r.costCenter === selectedCostCenter;
+      const matchCC = matchesCostCenterSelection(r.costCenter, selectedCostCenter, activeCostCenters);
       const matchFY = !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
       return matchCC && matchFY;
     });
-  }, [realization, selectedCostCenter, selectedFY]);
+  }, [realization, selectedCostCenter, selectedFY, activeCostCenters]);
 
   // KPIs
   const totalBudget = useMemo(() => filteredBudget.reduce((s, r) => s + (r.amount || 0), 0), [filteredBudget]);
@@ -351,43 +397,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   }, [activeTrendData]);
 
-  // Cost Center breakdown
+  // Cost Center breakdown (grouped canonically with clean labels)
   const costCenterBreakdown = useMemo(() => {
-    const map: Record<string, number> = {};
+    const resolveCanonical = (rawCC: string) => {
+      const key = normalizeCostCenterKey(rawCC);
+      const matched = activeCostCenters.find(
+        opt => normalizeCostCenterKey(opt.code) === key || opt.matchKeys.includes(key)
+      );
+      return matched
+        ? { code: matched.code, label: matched.label, matchKeys: matched.matchKeys }
+        : { code: rawCC, label: formatCostCenterLabel(rawCC), matchKeys: [key] };
+    };
+
+    const grouped: Record<string, { code: string; label: string; matchKeys: string[]; amount: number }> = {};
     filteredRealization.forEach(r => {
-      map[r.costCenter] = (map[r.costCenter] || 0) + r.amount;
+      const canonical = resolveCanonical(r.costCenter);
+      if (!grouped[canonical.code]) {
+        grouped[canonical.code] = { ...canonical, amount: 0 };
+      }
+      grouped[canonical.code].amount += r.amount;
     });
 
     let topCC = '-';
     let topCCCode = '';
+    let topCCMatchKeys: string[] = [];
     let maxVal = 0;
-    Object.keys(map).forEach(cc => {
-      if (map[cc] > maxVal) {
-        maxVal = map[cc];
-        topCCCode = cc;
-        const found = costCenters.find(c => c.code === cc);
-        topCC = found ? `${found.code} - ${found.name}` : cc;
+    Object.values(grouped).forEach(entry => {
+      if (entry.amount > maxVal) {
+        maxVal = entry.amount;
+        topCCCode = entry.code;
+        topCCMatchKeys = entry.matchKeys;
+        topCC = entry.label;
       }
     });
 
-    const entries = Object.entries(map)
-      .map(([code, amount]) => {
-        const cc = costCenters.find(c => c.code === code);
-        return {
-          code,
-          name: cc ? cc.name : code,
-          amount
-        };
-      })
+    const entries = Object.values(grouped)
+      .map(entry => ({
+        code: entry.code,
+        name: entry.label,
+        amount: entry.amount
+      }))
       .sort((a, b) => b.amount - a.amount);
 
     const topCCBudget = filteredBudget
-      .filter(b => b.costCenter === topCCCode)
+      .filter(b => topCCMatchKeys.includes(normalizeCostCenterKey(b.costCenter)))
       .reduce((sum, b) => sum + (b.amount || 0), 0);
 
     const topCCMonthly = FY_MONTH_NAMES.map(m => {
       const amt = filteredRealization
-        .filter(r => r.costCenter === topCCCode && r.month.toLowerCase().startsWith(m.toLowerCase()))
+        .filter(
+          r =>
+            topCCMatchKeys.includes(normalizeCostCenterKey(r.costCenter)) &&
+            r.month.toLowerCase().startsWith(m.toLowerCase())
+        )
         .reduce((sum, r) => sum + (r.amount || 0), 0);
       const detail = FY_MONTH_DETAILS.find(d => d.code === m);
       return {
@@ -409,7 +471,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       topCCMonthly,
       maxMonthlyAmt
     };
-  }, [filteredRealization, filteredBudget, costCenters]);
+  }, [filteredRealization, filteredBudget, activeCostCenters]);
 
   // Departmental Efficiency Ranking
   const departmentalEfficiency = useMemo(() => {
@@ -421,38 +483,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return !selectedFY || String(getRecordFY(r.year, r.month)) === selectedFY;
     });
 
-    const budgetMap: Record<string, number> = {};
-    const realizationMap: Record<string, number> = {};
-
-    targetBudget.forEach(r => {
-      budgetMap[r.costCenter] = (budgetMap[r.costCenter] || 0) + (r.amount || 0);
-    });
-
-    targetRealization.forEach(r => {
-      realizationMap[r.costCenter] = (realizationMap[r.costCenter] || 0) + (r.amount || 0);
-    });
-
-    const allCodes = Array.from(
-      new Set([
-        ...costCenters.map(c => c.code),
-        ...Object.keys(budgetMap),
-        ...Object.keys(realizationMap)
-      ])
-    );
-
-    const list = allCodes
-      .map(code => {
-        const cc = costCenters.find(c => c.code === code);
-        const bAmt = budgetMap[code] || 0;
-        const rAmt = realizationMap[code] || 0;
+    const list = activeCostCenters
+      .map(cc => {
+        const bAmt = targetBudget
+          .filter(r => cc.matchKeys.includes(normalizeCostCenterKey(r.costCenter)))
+          .reduce((s, r) => s + (r.amount || 0), 0);
+        const rAmt = targetRealization
+          .filter(r => cc.matchKeys.includes(normalizeCostCenterKey(r.costCenter)))
+          .reduce((s, r) => s + (r.amount || 0), 0);
         const savings = bAmt - rAmt;
         const utilizationPct = bAmt > 0 ? (rAmt / bAmt) * 100 : (rAmt === 0 ? 0 : 999);
         const savingsPct = bAmt > 0 ? ((bAmt - rAmt) / bAmt) * 100 : 0;
 
         return {
-          code,
-          name: cc ? cc.name : code,
-          department: cc ? cc.department : '',
+          code: cc.code,
+          name: cc.label,
+          department: cc.department || '',
           budget: bAmt,
           realization: rAmt,
           savings,
@@ -480,34 +526,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       top3,
       totalSavingsTop3
     };
-  }, [budget, realization, costCenters, selectedFY]);
+  }, [budget, realization, activeCostCenters, selectedFY]);
 
-  // Item Summaries
+  // Item Summaries (case-insensitive grouping with resolved display names)
   const itemSummaries: ItemSummary[] = useMemo(() => {
-    const iMap: Record<string, { budget: number; forecast: number; realization: number }> = {};
+    const iMap: Record<string, { rawLabel: string; budget: number; forecast: number; realization: number }> = {};
+
+    const ensureBucket = (rawItem: string) => {
+      const key = normalizeCostCenterKey(rawItem) || 'UMUM';
+      if (!iMap[key]) {
+        iMap[key] = { rawLabel: (rawItem || '').trim() || 'Umum', budget: 0, forecast: 0, realization: 0 };
+      }
+      return key;
+    };
 
     filteredBudget.forEach(r => {
-      if (!iMap[r.item]) iMap[r.item] = { budget: 0, forecast: 0, realization: 0 };
-      iMap[r.item].budget += r.amount;
+      const key = ensureBucket(r.item);
+      iMap[key].budget += r.amount;
     });
 
     filteredForecast.forEach(r => {
-      if (!iMap[r.item]) iMap[r.item] = { budget: 0, forecast: 0, realization: 0 };
-      iMap[r.item].forecast += r.amount;
+      const key = ensureBucket(r.item);
+      iMap[key].forecast += r.amount;
     });
 
     filteredRealization.forEach(r => {
-      if (!iMap[r.item]) iMap[r.item] = { budget: 0, forecast: 0, realization: 0 };
-      iMap[r.item].realization += r.amount;
+      const key = ensureBucket(r.item);
+      iMap[key].realization += r.amount;
     });
 
     return Object.entries(iMap)
-      .map(([code, vals]) => {
+      .map(([key, vals]) => {
         const diffBF = vals.budget - vals.forecast;
         const diffFA = vals.forecast - vals.realization;
         const usage = vals.forecast > 0 ? (vals.realization / vals.forecast) * 100 : 0;
         return {
-          item: itemNameMap[code] || code,
+          item: itemNameMap[key] || vals.rawLabel,
           budget: vals.budget,
           forecast: vals.forecast,
           realization: vals.realization,
@@ -606,13 +660,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const handleExportPDF = () => {
+    const filterLabel =
+      selectedCostCenter === 'ALL'
+        ? 'All Cost Center'
+        : activeCostCenters.find(cc => cc.code === selectedCostCenter)?.label || formatCostCenterLabel(selectedCostCenter);
+
+    const categoriesPayload =
+      selectedCostCenter === 'ALL'
+        ? activeCostCenters
+            .map(cc => {
+              const bAmt = filteredBudget
+                .filter(r => cc.matchKeys.includes(normalizeCostCenterKey(r.costCenter)))
+                .reduce((s, r) => s + (r.amount || 0), 0);
+              const fAmt = filteredForecast
+                .filter(r => cc.matchKeys.includes(normalizeCostCenterKey(r.costCenter)))
+                .reduce((s, r) => s + (r.amount || 0), 0);
+              const rAmt = filteredRealization
+                .filter(r => cc.matchKeys.includes(normalizeCostCenterKey(r.costCenter)))
+                .reduce((s, r) => s + (r.amount || 0), 0);
+              return {
+                category: cc.label,
+                budget: bAmt,
+                forecast: fAmt,
+                realization: rAmt,
+                diffFB: bAmt - fAmt,
+                diffFR: fAmt - rAmt,
+                usage: fAmt > 0 ? (rAmt / fAmt) * 100 : 0,
+                remarks: []
+              };
+            })
+            .filter(c => c.budget > 0 || c.forecast > 0 || c.realization > 0)
+            .sort((a, b) => b.realization - a.realization || b.forecast - a.forecast)
+        : [];
+
     generateExecutivePDF({
       periodLabel: `FY ${selectedFY}`,
-      filterLabel: selectedCostCenter === 'ALL' ? 'All Cost Center' : selectedCostCenter,
+      filterLabel,
       totalBudget,
       totalForecast,
       totalActual,
-      categories: [],
+      categories: categoriesPayload,
       items: itemSummaries,
       monthlyData: monthlyComparison.map(m => ({
         month: m.month,
@@ -625,13 +712,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const requestExportPDF = () => {
+    const filterLabel =
+      selectedCostCenter === 'ALL'
+        ? tr('Semua Bagian Pabrik', 'All Factory Departments')
+        : activeCostCenters.find(cc => cc.code === selectedCostCenter)?.label || formatCostCenterLabel(selectedCostCenter);
+
     setConfirmDownloadState({
       isOpen: true,
       type: 'pdf',
       fileName: `Laporan_Anggaran_DABACO_FY${selectedFY}_${selectedCostCenter}.pdf`,
       description: tr(
-        `Laporan Ringkasan Anggaran PT Ajinomoto Indonesia untuk Tahun Fiskal ${selectedFY} (${selectedCostCenter === 'ALL' ? 'Semua Bagian Pabrik' : selectedCostCenter}).`,
-        `PT Ajinomoto Indonesia Budget Summary Report for Fiscal Year ${selectedFY} (${selectedCostCenter === 'ALL' ? 'All Factory Departments' : selectedCostCenter}).`
+        `Laporan Ringkasan Anggaran PT Ajinomoto Indonesia untuk Tahun Fiskal ${selectedFY} (${filterLabel}).`,
+        `PT Ajinomoto Indonesia Budget Summary Report for Fiscal Year ${selectedFY} (${filterLabel}).`
       ),
       count: itemSummaries.length
     });
@@ -651,9 +743,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const getItemRemarks = (itemNameOrCode: string) => {
+    const targetKey = normalizeCostCenterKey(itemNameOrCode);
     const matchingRealizations = filteredRealization.filter(r => {
-      const displayName = itemNameMap[r.item] || r.item;
-      return displayName.toLowerCase() === itemNameOrCode.toLowerCase() || r.item.toLowerCase() === itemNameOrCode.toLowerCase();
+      const itemKey = normalizeCostCenterKey(r.item);
+      const displayName = itemNameMap[itemKey] || r.item;
+      return normalizeCostCenterKey(displayName) === targetKey || itemKey === targetKey;
     });
     return matchingRealizations.map(r => `${r.tanggal} (${formatIDR(r.amount)}): ${r.keterangan}`);
   };
@@ -694,9 +788,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               }`}
             >
               <option value="ALL">{tr('Semua Bagian (Gabungan)', 'All Departments (Combined)')}</option>
-              {costCenters.map(cc => (
+              {activeCostCenters.map(cc => (
                 <option key={cc.code} value={cc.code}>
-                  {cc.code} - {cc.name}
+                  {cc.label}
                 </option>
               ))}
             </select>
@@ -716,9 +810,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   : 'bg-slate-50 border-slate-200 text-slate-900'
               }`}
             >
-              <option value="2026">FY 2026 (Apr 2026 – Mar 2027)</option>
-              <option value="2027">FY 2027 (Apr 2027 – Mar 2028)</option>
-              <option value="2028">FY 2028 (Apr 2028 – Mar 2029)</option>
+              {availableFYs.map(fy => (
+                <option key={fy} value={String(fy)}>
+                  FY {fy} (Apr {fy} – Mar {fy + 1})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -1099,10 +1195,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </span>
                           <div className="min-w-0">
                             <div className="flex items-baseline gap-1.5 truncate">
-                              <span className={`font-mono text-xs font-bold ${darkMode ? 'text-white' : 'text-slate-950'}`}>
-                                {item.code}
-                              </span>
-                              <span className={`text-xs font-semibold truncate ${darkMode ? 'text-slate-200' : 'text-slate-800'}`}>
+                              <span className={`text-xs font-bold truncate ${darkMode ? 'text-white' : 'text-slate-950'}`} title={item.name}>
                                 {item.name}
                               </span>
                             </div>
@@ -1439,8 +1532,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     return (
                       <div key={item.code} className="space-y-1">
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className={`font-semibold truncate ${darkMode ? 'text-slate-200' : 'text-slate-800'}`}>
-                            {item.code} - {item.name}
+                          <span className={`font-semibold truncate ${darkMode ? 'text-slate-200' : 'text-slate-800'}`} title={item.name}>
+                            {item.name}
                           </span>
                           <span className="font-mono tabular-nums text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0">
                             {formatCompactIDR(item.amount)} &middot; {pct.toFixed(1)}%

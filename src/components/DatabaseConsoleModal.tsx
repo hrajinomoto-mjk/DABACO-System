@@ -172,6 +172,11 @@ export const DatabaseConsoleModal: React.FC<DatabaseConsoleModalProps> = ({
         (msg) => setPushProgress(msg),
         {
           mode: pushMode,
+          replaceMasters:
+            pushMode === 'overwrite' &&
+            pushTables.budget &&
+            pushTables.forecast &&
+            pushTables.realization,
           tables: pushTables
         }
       );
@@ -181,7 +186,8 @@ export const DatabaseConsoleModal: React.FC<DatabaseConsoleModalProps> = ({
         showToast(`Sukses sinkronisasi (${modeLabel}) ke Supabase!`, 'success');
         loadCloudCounts();
       } else {
-        if (res.isRlsError) {
+        const lowerErr = (res.error || '').toLowerCase();
+        if (res.isRlsError || lowerErr.includes('varchar') || lowerErr.includes('character varying')) {
           onOpenRlsFixModal(res.error);
         } else {
           showToast(`Gagal push ke Supabase: ${res.error}`, 'error');

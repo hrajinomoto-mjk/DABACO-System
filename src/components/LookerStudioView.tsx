@@ -36,6 +36,12 @@ import {
 } from '../types';
 import { formatIDR } from '../utils/pdfGenerator';
 import { MONTH_NAMES, FY_MONTH_NAMES, FY_MONTH_DETAILS, getRecordFY } from '../mockData';
+import {
+  formatCostCenterLabel,
+  getActiveCostCentersForFilter,
+  matchesCostCenterSelection,
+  normalizeCostCenterKey
+} from '../utils/categoryDetector';
 
 interface LookerStudioViewProps {
   config?: LookerStudioConfig;
@@ -93,33 +99,38 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
     return Array.from(years).sort((a, b) => b - a);
   }, [budget, forecast, realization]);
 
+  const activeCostCenters = useMemo(
+    () => getActiveCostCentersForFilter(budget, forecast, realization, costCenters),
+    [budget, forecast, realization, costCenters]
+  );
+
   // Filtered Datasets using strict FY logic (April - March)
   const filteredBudget = useMemo(() => {
     return budget.filter(b => {
       const recFY = getRecordFY(b.year, b.month);
       const matchYear = selectedFY === 'all' || String(recFY) === selectedFY;
-      const matchCC = selectedCostCenter === 'all' || b.costCenter === selectedCostCenter;
+      const matchCC = matchesCostCenterSelection(b.costCenter, selectedCostCenter, activeCostCenters);
       return matchYear && matchCC;
     });
-  }, [budget, selectedFY, selectedCostCenter]);
+  }, [budget, selectedFY, selectedCostCenter, activeCostCenters]);
 
   const filteredForecast = useMemo(() => {
     return forecast.filter(f => {
       const recFY = getRecordFY(f.year, f.month);
       const matchYear = selectedFY === 'all' || String(recFY) === selectedFY;
-      const matchCC = selectedCostCenter === 'all' || f.costCenter === selectedCostCenter;
+      const matchCC = matchesCostCenterSelection(f.costCenter, selectedCostCenter, activeCostCenters);
       return matchYear && matchCC;
     });
-  }, [forecast, selectedFY, selectedCostCenter]);
+  }, [forecast, selectedFY, selectedCostCenter, activeCostCenters]);
 
   const filteredRealization = useMemo(() => {
     return realization.filter(r => {
       const recFY = getRecordFY(r.year, r.month);
       const matchYear = selectedFY === 'all' || String(recFY) === selectedFY;
-      const matchCC = selectedCostCenter === 'all' || r.costCenter === selectedCostCenter;
+      const matchCC = matchesCostCenterSelection(r.costCenter, selectedCostCenter, activeCostCenters);
       return matchYear && matchCC;
     });
-  }, [realization, selectedFY, selectedCostCenter]);
+  }, [realization, selectedFY, selectedCostCenter, activeCostCenters]);
 
   // KPI Calculations
   const kpiTotals = useMemo(() => {
@@ -166,76 +177,63 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
     });
   }, [filteredBudget, filteredForecast, filteredRealization]);
 
-  // Cost Center Breakdown
+  // Cost Center Breakdown (canonically grouped)
   const costCenterBreakdown = useMemo(() => {
-    const ccMap: Record<string, { name: string; budget: number; forecast: number; realization: number }> = {};
-
-    costCenters.forEach(cc => {
-      ccMap[cc.code] = {
-        name: cc.name,
-        budget: 0,
-        forecast: 0,
-        realization: 0
-      };
-    });
-
-    filteredBudget.forEach(b => {
-      if (!ccMap[b.costCenter]) {
-        ccMap[b.costCenter] = { name: b.costCenter, budget: 0, forecast: 0, realization: 0 };
-      }
-      ccMap[b.costCenter].budget += b.amount;
-    });
-
-    filteredForecast.forEach(f => {
-      if (!ccMap[f.costCenter]) {
-        ccMap[f.costCenter] = { name: f.costCenter, budget: 0, forecast: 0, realization: 0 };
-      }
-      ccMap[f.costCenter].forecast += f.amount;
-    });
-
-    filteredRealization.forEach(r => {
-      if (!ccMap[r.costCenter]) {
-        ccMap[r.costCenter] = { name: r.costCenter, budget: 0, forecast: 0, realization: 0 };
-      }
-      ccMap[r.costCenter].realization += r.amount;
-    });
-
-    return Object.entries(ccMap)
-      .map(([code, data]) => {
-        const remaining = data.budget - data.realization;
-        const absorption = data.budget > 0 ? (data.realization / data.budget) * 100 : 0;
+    return activeCostCenters
+      .map(cc => {
+        const bSum = filteredBudget
+          .filter(b => cc.matchKeys.includes(normalizeCostCenterKey(b.costCenter)))
+          .reduce((s, b) => s + b.amount, 0);
+        const fSum = filteredForecast
+          .filter(f => cc.matchKeys.includes(normalizeCostCenterKey(f.costCenter)))
+          .reduce((s, f) => s + f.amount, 0);
+        const rSum = filteredRealization
+          .filter(r => cc.matchKeys.includes(normalizeCostCenterKey(r.costCenter)))
+          .reduce((s, r) => s + r.amount, 0);
+        const remaining = bSum - rSum;
+        const absorption = bSum > 0 ? (rSum / bSum) * 100 : 0;
         return {
-          code,
-          name: data.name,
-          budget: data.budget,
-          forecast: data.forecast,
-          realization: data.realization,
+          code: cc.code,
+          name: cc.label,
+          budget: bSum,
+          forecast: fSum,
+          realization: rSum,
           remaining,
           absorption
         };
       })
       .filter(item => item.budget > 0 || item.realization > 0 || item.forecast > 0)
       .sort((a, b) => b.budget - a.budget);
-  }, [costCenters, filteredBudget, filteredForecast, filteredRealization]);
+  }, [activeCostCenters, filteredBudget, filteredForecast, filteredRealization]);
 
-  // Item Distribution (Pie / Donut Chart)
+  // Item Distribution (Pie / Donut Chart - normalized & mapped to MasterItem display names)
   const itemDistribution = useMemo(() => {
-    const itemMap: Record<string, number> = {};
-    filteredRealization.forEach(r => {
-      const itemName = r.item || 'Biaya Operasional Lainnya';
-      itemMap[itemName] = (itemMap[itemName] || 0) + r.amount;
+    const itemNameMap: Record<string, string> = {};
+    masterItems.forEach(mi => {
+      const key = normalizeCostCenterKey(mi.code);
+      if (key && !itemNameMap[key]) itemNameMap[key] = mi.name;
     });
 
-    const total = Object.values(itemMap).reduce((s, v) => s + v, 0);
+    const itemMap: Record<string, { label: string; value: number }> = {};
+    filteredRealization.forEach(r => {
+      const raw = (r.item || '').trim() || 'Biaya Operasional Lainnya';
+      const key = normalizeCostCenterKey(raw) || 'LAINNYA';
+      if (!itemMap[key]) {
+        itemMap[key] = { label: itemNameMap[key] || raw, value: 0 };
+      }
+      itemMap[key].value += r.amount;
+    });
 
-    return Object.entries(itemMap)
-      .map(([name, value]) => ({
-        name,
-        value,
-        percentage: total > 0 ? (value / total) * 100 : 0
+    const total = Object.values(itemMap).reduce((s, v) => s + v.value, 0);
+
+    return Object.values(itemMap)
+      .map(entry => ({
+        name: entry.label,
+        value: entry.value,
+        percentage: total > 0 ? (entry.value / total) * 100 : 0
       }))
       .sort((a, b) => b.value - a.value);
-  }, [filteredRealization]);
+  }, [filteredRealization, masterItems]);
 
   return (
     <div className={`space-y-5 pb-12 w-full max-w-[1920px] mx-auto transition-all ${isFullscreen ? 'fixed inset-0 z-50 p-4 sm:p-6 bg-[#090d16] overflow-y-auto' : ''}`}>
@@ -310,8 +308,8 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
               className="bg-transparent font-semibold text-slate-800 dark:text-slate-200 outline-none cursor-pointer"
             >
               <option value="all">Semua Cost Center (Consolidated)</option>
-              {costCenters.map(cc => (
-                <option key={cc.code} value={cc.code}>{cc.code} - {cc.name}</option>
+              {activeCostCenters.map(cc => (
+                <option key={cc.code} value={cc.code}>{cc.label}</option>
               ))}
             </select>
           </div>
@@ -643,8 +641,7 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
                 return (
                   <tr key={item.code} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                     <td className="py-3 px-3">
-                      <div className="font-bold text-slate-900 dark:text-white">{item.code}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[180px]">{item.name}</div>
+                      <div className="font-bold text-slate-900 dark:text-white">{formatCostCenterLabel({ code: item.code, name: item.name })}</div>
                     </td>
                     <td className="py-3 px-3 font-mono font-medium text-slate-800 dark:text-slate-200">
                       {formatIDR(item.budget)}

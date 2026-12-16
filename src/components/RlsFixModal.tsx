@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ShieldAlert,
@@ -33,6 +33,16 @@ export const RlsFixModal: React.FC<RlsFixModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'rls' | 'all'>('rls');
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const msg = (errorMessage || '').toLowerCase();
+    if (msg.includes('varchar') || msg.includes('character varying') || msg.includes('too long') || msg.includes('app_users')) {
+      setActiveTab('all');
+    } else {
+      setActiveTab('rls');
+    }
+  }, [isOpen, errorMessage]);
 
   if (!isOpen) return null;
 

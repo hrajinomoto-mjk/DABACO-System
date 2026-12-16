@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Plus, Search, Edit2, Trash2, FileSpreadsheet, X, Check, Filter, Upload, Database, Download, RefreshCw, ShieldCheck, CheckCircle2, UploadCloud, Sliders } from 'lucide-react';
 import { BudgetRecord, ForecastRecord, RealizationRecord, MasterCostCenter, MasterItem, BulkUploadTarget, ImportWriteMode, UnifiedImportPayload } from '../types';
 import { formatIDR } from '../utils/pdfGenerator';
@@ -8,6 +8,12 @@ import { SystemAlertModal } from './SystemAlertModal';
 import { DownloadConfirmModal } from './DownloadConfirmModal';
 import { ChangeConfirmModal } from './ChangeConfirmModal';
 import { useLanguage } from '../contexts/LanguageContext';
+import {
+  formatCostCenterLabel,
+  getActiveCostCentersForFilter,
+  matchesCostCenterSelection,
+  normalizeCostCenterKey
+} from '../utils/categoryDetector';
 
 export type ManagementType = 'budget' | 'forecast' | 'realization';
 
@@ -112,9 +118,46 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
 
   const itemNameMap = useMemo(() => {
     const map: Record<string, string> = {};
-    masterItems.forEach(i => { map[i.code] = i.name; });
+    masterItems.forEach(i => {
+      const key = normalizeCostCenterKey(i.code);
+      if (key && !map[key]) map[key] = i.name;
+    });
     return map;
   }, [masterItems]);
+
+  const availableFYs = useMemo(() => {
+    const years = new Set<number>();
+    budget.forEach(b => years.add(getRecordFY(b.year, b.month)));
+    forecast.forEach(f => years.add(getRecordFY(f.year, f.month)));
+    realization.forEach(r => years.add(getRecordFY(r.year, r.month)));
+    if (years.size === 0) years.add(2026);
+    return Array.from(years).sort((a, b) => a - b);
+  }, [budget, forecast, realization]);
+
+  useEffect(() => {
+    if (availableFYs.length > 0 && !availableFYs.includes(Number(selectedFY))) {
+      setSelectedFY(String(availableFYs[availableFYs.length - 1]));
+    }
+  }, [availableFYs, selectedFY]);
+
+  const activeCostCenters = useMemo(
+    () => getActiveCostCentersForFilter(budget, forecast, realization, costCenters),
+    [budget, forecast, realization, costCenters]
+  );
+
+  const formCostCenterOptions = useMemo(() => {
+    const merged = new Map<string, { code: string; label: string }>();
+    activeCostCenters.forEach(cc => {
+      merged.set(normalizeCostCenterKey(cc.code), { code: cc.code, label: cc.label });
+    });
+    costCenters.forEach(cc => {
+      const key = normalizeCostCenterKey(cc.code);
+      if (key && !merged.has(key)) {
+        merged.set(key, { code: cc.code, label: formatCostCenterLabel(cc) });
+      }
+    });
+    return Array.from(merged.values());
+  }, [activeCostCenters, costCenters]);
 
   const rows = useMemo(() => {
     let dataset: (BudgetRecord | ForecastRecord | RealizationRecord)[] = [];
@@ -123,25 +166,26 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
     else dataset = realization;
 
     return dataset.filter(row => {
-      const matchCC = selectedCostCenter === 'ALL' || row.costCenter === selectedCostCenter;
+      const matchCC = matchesCostCenterSelection(row.costCenter, selectedCostCenter, activeCostCenters);
       const recFY = getRecordFY(row.year, row.month);
       const matchFY = !selectedFY || String(recFY) === selectedFY;
+      const itemDisplayName = itemNameMap[normalizeCostCenterKey(row.item)] || '';
       const matchSearch = searchTerm === '' ||
         row.item.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (itemNameMap[row.item] || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        itemDisplayName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         ('keterangan' in row && row.keterangan.toLowerCase().includes(searchTerm.toLowerCase())) ||
         row.month.toLowerCase().includes(searchTerm.toLowerCase());
 
       return matchCC && matchFY && matchSearch;
     });
-  }, [type, budget, forecast, realization, selectedCostCenter, selectedFY, searchTerm, itemNameMap]);
+  }, [type, budget, forecast, realization, selectedCostCenter, selectedFY, searchTerm, itemNameMap, activeCostCenters]);
 
   const openAddModal = () => {
     setEditingId(null);
     setFormDate(new Date().toISOString().slice(0, 10));
-    setFormYear(Number(selectedFY) || 2026);
+    setFormYear(Number(selectedFY) || availableFYs[0] || 2026);
     setFormMonth('Apr');
-    setFormCostCenter(costCenters[0]?.code || 'HR001');
+    setFormCostCenter(formCostCenterOptions[0]?.code || costCenters[0]?.code || 'HR001');
     setFormItem(masterItems[0]?.code || '');
     setFormAmount(50000000);
     setFormKeterangan('');
@@ -152,8 +196,15 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
     setEditingId(row.id);
     setFormYear(row.year);
     setFormMonth(row.month);
-    setFormCostCenter(row.costCenter);
-    setFormItem(row.item);
+    const matchedCC =
+      formCostCenterOptions.find(opt => normalizeCostCenterKey(opt.code) === normalizeCostCenterKey(row.costCenter))?.code ||
+      activeCostCenters.find(cc => cc.matchKeys.includes(normalizeCostCenterKey(row.costCenter)))?.code ||
+      row.costCenter;
+    const matchedItem =
+      masterItems.find(it => normalizeCostCenterKey(it.code) === normalizeCostCenterKey(row.item))?.code ||
+      row.item;
+    setFormCostCenter(matchedCC);
+    setFormItem(matchedItem);
     setFormAmount(row.amount);
     if ('tanggal' in row) setFormDate(row.tanggal);
     if ('keterangan' in row) setFormKeterangan(row.keterangan);
@@ -163,7 +214,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const selectedItemName = itemNameMap[formItem] || formItem;
+    const selectedItemName = itemNameMap[normalizeCostCenterKey(formItem)] || formItem;
     const actionKind: 'create' | 'update' = editingId ? 'update' : 'create';
     const typeTitle = type === 'budget' ? 'Budget Plan' : type === 'forecast' ? 'Forecast' : 'Realisasi Kas';
 
@@ -432,8 +483,8 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
               className="px-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-semibold"
             >
               <option value="ALL">Semua Cost Center</option>
-              {costCenters.map(c => (
-                <option key={c.code} value={c.code}>{c.code} - {c.name}</option>
+              {activeCostCenters.map(c => (
+                <option key={c.code} value={c.code}>{c.label}</option>
               ))}
             </select>
           </div>
@@ -446,9 +497,11 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
               onChange={(e) => setSelectedFY(e.target.value)}
               className="px-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-semibold"
             >
-              <option value="2026">FY 2026 (Apr 2026 – Mar 2027)</option>
-              <option value="2027">FY 2027 (Apr 2027 – Mar 2028)</option>
-              <option value="2028">FY 2028 (Apr 2028 – Mar 2029)</option>
+              {availableFYs.map(fy => (
+                <option key={fy} value={String(fy)}>
+                  FY {fy} (Apr {fy} – Mar {fy + 1})
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -505,7 +558,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                       </span>
                     </td>
                     <td className="p-3.5 font-medium text-slate-900 dark:text-white max-w-xs truncate">
-                      {itemNameMap[row.item] || row.item}
+                      {itemNameMap[normalizeCostCenterKey(row.item)] || row.item}
                     </td>
                     <td className="p-3.5 text-right font-bold text-slate-900 dark:text-white font-mono">
                       {formatIDR(row.amount)}
@@ -527,7 +580,7 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                         <button
                           onClick={() => setDeleteTarget({
                             id: row.id,
-                            item: itemNameMap[row.item] || row.item,
+                            item: itemNameMap[normalizeCostCenterKey(row.item)] || row.item,
                             amount: row.amount,
                             costCenter: row.costCenter,
                             month: row.month,
@@ -623,9 +676,9 @@ export const DataManagementView: React.FC<DataManagementViewProps> = ({
                   onChange={(e) => setFormCostCenter(e.target.value)}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 >
-                  {costCenters.map(cc => (
+                  {formCostCenterOptions.map(cc => (
                     <option key={cc.code} value={cc.code}>
-                      {cc.code} - {cc.name}
+                      {cc.label}
                     </option>
                   ))}
                 </select>

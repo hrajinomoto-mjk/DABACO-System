@@ -15,7 +15,7 @@ import { SupabaseView } from './components/SupabaseView';
 import { SettingsView } from './components/SettingsView';
 import { ExecutiveReportView } from './components/ExecutiveReportView';
 import { calculateCategoriesAndItems } from './utils/calculator';
-import { extractAndSyncMasterData } from './utils/categoryDetector';
+import { extractAndSyncMasterData, normalizeCostCenterKey, reconcileMastersWithDatabase } from './utils/categoryDetector';
 import { SendEmailModal } from './components/SendEmailModal';
 import { BulkUploadModal } from './components/BulkUploadModal';
 import { LogoutConfirmModal } from './components/LogoutConfirmModal';
@@ -531,8 +531,17 @@ export default function App() {
             showToast('Database Supabase terhubung, namun tabel masih kosong. Silakan gunakan tombol "Push Data ke Supabase" untuk mengunggah dataset awal.', 'warning');
           }
         } else {
-          if (res.data.costCenters.length > 0) setCostCenters(res.data.costCenters);
-          if (res.data.masterItems.length > 0) setMasterItems(res.data.masterItems);
+          const { reconciledCostCenters, reconciledMasterItems } = reconcileMastersWithDatabase(
+            res.data.budget,
+            res.data.forecast,
+            res.data.realization,
+            res.data.masterItems.length > 0 ? res.data.masterItems : masterItems,
+            res.data.costCenters.length > 0 ? res.data.costCenters : costCenters,
+            INITIAL_COST_CENTERS.map(c => c.code),
+            INITIAL_MASTER_ITEMS.map(i => i.code)
+          );
+          setCostCenters(reconciledCostCenters);
+          setMasterItems(reconciledMasterItems);
           // Sync all 3 transaction arrays from cloud directly (including [] when a table was intentionally cleared/replaced)
           setBudget(res.data.budget);
           setForecast(res.data.forecast);
@@ -688,6 +697,8 @@ export default function App() {
     setBudget(INITIAL_BUDGET);
     setForecast(INITIAL_FORECAST);
     setRealization(INITIAL_REALIZATION);
+    setCostCenters(INITIAL_COST_CENTERS);
+    setMasterItems(INITIAL_MASTER_ITEMS);
     showToast('Database transaksi berhasil direset ke dataset standar training & recruitment.');
   };
 
@@ -1319,9 +1330,15 @@ export default function App() {
       });
     }
 
-    // Check automatic threshold violation
-    const itemBudget = budget.filter(b => b.item === record.item).reduce((s, c) => s + c.amount, 0);
-    const itemTotalActual = realization.filter(r => r.item === record.item).reduce((s, c) => s + c.amount, 0) + record.amount;
+    // Check automatic threshold violation (case-insensitive item match)
+    const targetItemKey = normalizeCostCenterKey(record.item);
+    const itemBudget = budget
+      .filter(b => normalizeCostCenterKey(b.item) === targetItemKey)
+      .reduce((s, c) => s + c.amount, 0);
+    const itemTotalActual =
+      realization
+        .filter(r => normalizeCostCenterKey(r.item) === targetItemKey)
+        .reduce((s, c) => s + c.amount, 0) + record.amount;
 
     if (itemBudget > 0 && itemTotalActual > itemBudget) {
       const overAlert: AlertNotification = {
@@ -1445,11 +1462,18 @@ export default function App() {
       ? applyRealizationBatch(realization, payload.realization, mode)
       : realization;
 
+    const shouldPruneMasters =
+      isReplaceAll ||
+      (mode === 'overwrite' &&
+        payload.includedTargets.budget &&
+        payload.includedTargets.forecast &&
+        payload.includedTargets.realization);
+
     const { nextCostCenters, nextMasterItems } = syncMastersForTransactions(
       nextBudget,
       nextForecast,
       nextRealization,
-      isReplaceAll,
+      shouldPruneMasters,
       payload.optionalItemNames
     );
 
@@ -1476,7 +1500,7 @@ export default function App() {
         undefined,
         {
           mode: supaMode,
-          replaceMasters: isReplaceAll,
+          replaceMasters: shouldPruneMasters,
           tables: {
             costCenters: true,
             masterItems: true,
@@ -1520,11 +1544,27 @@ export default function App() {
     costCenters?: MasterCostCenter[];
     masterItems?: MasterItem[];
   }) => {
+    const nextB = data.budget ?? budget;
+    const nextF = data.forecast ?? forecast;
+    const nextR = data.realization ?? realization;
+    const seedCCs = data.costCenters && data.costCenters.length > 0 ? data.costCenters : costCenters;
+    const seedItems = data.masterItems && data.masterItems.length > 0 ? data.masterItems : masterItems;
+
+    const { reconciledCostCenters, reconciledMasterItems } = reconcileMastersWithDatabase(
+      nextB,
+      nextF,
+      nextR,
+      seedItems,
+      seedCCs,
+      INITIAL_COST_CENTERS.map(c => c.code),
+      INITIAL_MASTER_ITEMS.map(i => i.code)
+    );
+
     if (data.budget) setBudget(data.budget);
     if (data.forecast) setForecast(data.forecast);
     if (data.realization) setRealization(data.realization);
-    if (data.costCenters) setCostCenters(data.costCenters);
-    if (data.masterItems) setMasterItems(data.masterItems);
+    setCostCenters(reconciledCostCenters);
+    setMasterItems(reconciledMasterItems);
   };
 
   const handleMergeLocalDatabase = (data: {
@@ -1557,15 +1597,15 @@ export default function App() {
     }
     if (data.costCenters && data.costCenters.length > 0) {
       setCostCenters(prev => {
-        const existingCodes = new Set(prev.map(c => c.code));
-        const newItems = data.costCenters!.filter(c => !existingCodes.has(c.code));
+        const existingCodes = new Set(prev.map(c => normalizeCostCenterKey(c.code)));
+        const newItems = data.costCenters!.filter(c => !existingCodes.has(normalizeCostCenterKey(c.code)));
         return [...prev, ...newItems];
       });
     }
     if (data.masterItems && data.masterItems.length > 0) {
       setMasterItems(prev => {
-        const existingCodes = new Set(prev.map(i => i.code));
-        const newItems = data.masterItems!.filter(i => !existingCodes.has(i.code));
+        const existingCodes = new Set(prev.map(i => normalizeCostCenterKey(i.code)));
+        const newItems = data.masterItems!.filter(i => !existingCodes.has(normalizeCostCenterKey(i.code)));
         return [...prev, ...newItems];
       });
     }
@@ -1579,9 +1619,19 @@ export default function App() {
     setMasterItems(INITIAL_MASTER_ITEMS);
   };
 
-  // Trigger Two-Way Google Sheets Sync
-  const handleTriggerSync = () => {
+  // Refresh data from live Supabase Cloud (or fallback to Google Sheets local verification)
+  const handleTriggerSync = async () => {
     setIsSyncing(true);
+    if (isConfigValid(supabaseConfig)) {
+      await handleLoadFromSupabase(supabaseConfig, false);
+      setSheetsConfig(prev => ({
+        ...prev,
+        lastSyncTimestamp: new Date().toLocaleTimeString('id-ID'),
+        lastLog: `Sinkronisasi database Supabase selesai pada ${new Date().toLocaleTimeString('id-ID')}.`
+      }));
+      setIsSyncing(false);
+      return;
+    }
     setTimeout(() => {
       setIsSyncing(false);
       setSheetsConfig(prev => ({
@@ -1600,7 +1650,7 @@ export default function App() {
 
   const handleAddCostCenter = (cc: MasterCostCenter) => {
     setCostCenters(prev => {
-      const idx = prev.findIndex(c => c.code.toLowerCase() === cc.code.toLowerCase());
+      const idx = prev.findIndex(c => normalizeCostCenterKey(c.code) === normalizeCostCenterKey(cc.code));
       if (idx >= 0) {
         const next = [...prev];
         next[idx] = cc;
@@ -1613,6 +1663,8 @@ export default function App() {
         if (res.success) {
           setDbSyncStatus('connected');
           stampLastSyncNow();
+        } else {
+          showToast(`Cost Center tersimpan lokal, namun gagal sinkron ke Supabase: ${res.error}`, 'warning');
         }
       });
     }
@@ -1620,12 +1672,14 @@ export default function App() {
   };
 
   const handleEditCostCenter = (updatedCC: MasterCostCenter) => {
-    setCostCenters(prev => prev.map(c => c.code === updatedCC.code ? updatedCC : c));
+    setCostCenters(prev => prev.map(c => normalizeCostCenterKey(c.code) === normalizeCostCenterKey(updatedCC.code) ? updatedCC : c));
     if (isConfigValid(supabaseConfig)) {
       void upsertCostCenterToSupabase(updatedCC, supabaseConfig).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
           stampLastSyncNow();
+        } else {
+          showToast(`Perubahan tersimpan lokal, namun gagal sinkron ke Supabase: ${res.error}`, 'warning');
         }
       });
     }
@@ -1633,12 +1687,14 @@ export default function App() {
   };
 
   const handleDeleteCostCenter = (code: string) => {
-    setCostCenters(prev => prev.filter(c => c.code !== code));
+    setCostCenters(prev => prev.filter(c => normalizeCostCenterKey(c.code) !== normalizeCostCenterKey(code)));
     if (isConfigValid(supabaseConfig)) {
       void deleteCostCenterFromSupabase(code, supabaseConfig).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
           stampLastSyncNow();
+        } else {
+          showToast(`Gagal menghapus Cost Center di Supabase (mungkin masih dipakai transaksi): ${res.error}`, 'warning');
         }
       });
     }
@@ -1647,7 +1703,7 @@ export default function App() {
 
   const handleAddMasterItem = (item: MasterItem) => {
     setMasterItems(prev => {
-      const existsIndex = prev.findIndex(i => i.code.toLowerCase() === item.code.toLowerCase());
+      const existsIndex = prev.findIndex(i => normalizeCostCenterKey(i.code) === normalizeCostCenterKey(item.code));
       if (existsIndex >= 0) {
         const next = [...prev];
         next[existsIndex] = item;
@@ -1660,6 +1716,8 @@ export default function App() {
         if (res.success) {
           setDbSyncStatus('connected');
           stampLastSyncNow();
+        } else {
+          showToast(`Master Item tersimpan lokal, namun gagal sinkron ke Supabase: ${res.error}`, 'warning');
         }
       });
     }
@@ -1667,12 +1725,14 @@ export default function App() {
   };
 
   const handleEditMasterItem = (updatedItem: MasterItem) => {
-    setMasterItems(prev => prev.map(i => i.code === updatedItem.code ? updatedItem : i));
+    setMasterItems(prev => prev.map(i => normalizeCostCenterKey(i.code) === normalizeCostCenterKey(updatedItem.code) ? updatedItem : i));
     if (isConfigValid(supabaseConfig)) {
       void upsertMasterItemToSupabase(updatedItem, supabaseConfig).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
           stampLastSyncNow();
+        } else {
+          showToast(`Perubahan Master Item gagal sinkron ke Supabase: ${res.error}`, 'warning');
         }
       });
     }
@@ -1680,12 +1740,14 @@ export default function App() {
   };
 
   const handleDeleteMasterItem = (code: string) => {
-    setMasterItems(prev => prev.filter(i => i.code !== code));
+    setMasterItems(prev => prev.filter(i => normalizeCostCenterKey(i.code) !== normalizeCostCenterKey(code)));
     if (isConfigValid(supabaseConfig)) {
       void deleteMasterItemFromSupabase(code, supabaseConfig).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
           stampLastSyncNow();
+        } else {
+          showToast(`Gagal menghapus Master Item di Supabase (mungkin masih dipakai transaksi): ${res.error}`, 'warning');
         }
       });
     }
@@ -1702,6 +1764,34 @@ export default function App() {
     );
     setMasterItems(updatedMasterItems);
     setCostCenters(updatedCostCenters);
+    if ((newItemsCount > 0 || newCostCentersCount > 0) && isConfigValid(supabaseConfig)) {
+      void pushDatabaseToSupabase(
+        {
+          costCenters: updatedCostCenters,
+          masterItems: updatedMasterItems,
+          budget: [],
+          forecast: [],
+          realization: []
+        },
+        supabaseConfig,
+        undefined,
+        {
+          mode: 'append',
+          tables: {
+            costCenters: true,
+            masterItems: true,
+            budget: false,
+            forecast: false,
+            realization: false
+          }
+        }
+      ).then(res => {
+        if (res.success) {
+          setDbSyncStatus('connected');
+          stampLastSyncNow();
+        }
+      });
+    }
     if (newItemsCount > 0 || newCostCentersCount > 0) {
       showToast(`Sinkronisasi Selesai: +${newItemsCount} Master Item dan +${newCostCentersCount} Cost Center baru berhasil disesuaikan!`);
     } else {

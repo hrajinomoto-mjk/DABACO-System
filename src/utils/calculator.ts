@@ -1,5 +1,5 @@
 import { BudgetRecord, ForecastRecord, RealizationRecord, MasterItem, CategoryDetail, ItemSummary } from '../types';
-import { autoDetectCategory } from './categoryDetector';
+import { autoDetectCategory, normalizeCostCenterKey } from './categoryDetector';
 
 export function calculateCategoriesAndItems(
   budget: BudgetRecord[],
@@ -9,9 +9,15 @@ export function calculateCategoriesAndItems(
 ): { categories: CategoryDetail[]; items: ItemSummary[] } {
   const itemMap: Record<string, MasterItem> = {};
   masterItems.forEach(i => {
-    itemMap[i.code] = i;
-    if (i.code.toLowerCase() !== i.code) {
-      itemMap[i.code.toLowerCase()] = i;
+    const key = normalizeCostCenterKey(i.code);
+    if (key && !itemMap[key]) {
+      itemMap[key] = i;
+    }
+    if (i.name) {
+      const nameKey = normalizeCostCenterKey(i.name);
+      if (nameKey && !itemMap[nameKey]) {
+        itemMap[nameKey] = i;
+      }
     }
   });
 
@@ -23,21 +29,23 @@ export function calculateCategoriesAndItems(
     realization: number;
   }> = {};
 
-  const ensureItemSummary = (itemCode: string) => {
-    if (!itemSummaryMap[itemCode]) {
-      itemSummaryMap[itemCode] = {
-        item: itemCode,
+  const ensureItemSummary = (itemCode: string): string => {
+    const key = normalizeCostCenterKey(itemCode) || 'UMUM';
+    if (!itemSummaryMap[key]) {
+      const master = itemMap[key];
+      itemSummaryMap[key] = {
+        item: master?.name || itemCode.trim() || 'Umum',
         budget: 0,
         forecast: 0,
         realization: 0
       };
     }
+    return key;
   };
 
   const getCategory = (itemCode: string, costCenter?: string): string => {
-    return itemMap[itemCode]?.category ||
-      itemMap[itemCode.toLowerCase()]?.category ||
-      autoDetectCategory(itemCode, costCenter);
+    const key = normalizeCostCenterKey(itemCode);
+    return itemMap[key]?.category || autoDetectCategory(itemCode, costCenter);
   };
 
   // Seed with master items
@@ -49,8 +57,8 @@ export function calculateCategoriesAndItems(
   });
 
   budget.forEach(b => {
-    ensureItemSummary(b.item);
-    itemSummaryMap[b.item].budget += b.amount;
+    const key = ensureItemSummary(b.item);
+    itemSummaryMap[key].budget += b.amount;
 
     const cat = getCategory(b.item, b.costCenter);
     if (!catMap[cat]) catMap[cat] = { budget: 0, forecast: 0, realization: 0, remarks: [] };
@@ -58,8 +66,8 @@ export function calculateCategoriesAndItems(
   });
 
   forecast.forEach(f => {
-    ensureItemSummary(f.item);
-    itemSummaryMap[f.item].forecast += f.amount;
+    const key = ensureItemSummary(f.item);
+    itemSummaryMap[key].forecast += f.amount;
 
     const cat = getCategory(f.item, f.costCenter);
     if (!catMap[cat]) catMap[cat] = { budget: 0, forecast: 0, realization: 0, remarks: [] };
@@ -67,8 +75,8 @@ export function calculateCategoriesAndItems(
   });
 
   realization.forEach(r => {
-    ensureItemSummary(r.item);
-    itemSummaryMap[r.item].realization += r.amount;
+    const key = ensureItemSummary(r.item);
+    itemSummaryMap[key].realization += r.amount;
 
     const cat = getCategory(r.item, r.costCenter);
     if (!catMap[cat]) catMap[cat] = { budget: 0, forecast: 0, realization: 0, remarks: [] };
