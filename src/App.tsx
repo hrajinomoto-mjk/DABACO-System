@@ -92,10 +92,13 @@ import {
 // Helper to safely load persistent database records from local storage with initial fallback
 const loadPersistentData = <T,>(key: string, fallback: T): T => {
   try {
+    const isInitialized = localStorage.getItem('dabaco_db_initialized') === '1';
     const saved = localStorage.getItem(key);
-    if (saved) {
+    if (saved !== null) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed)) {
+        // Respect intentionally empty arrays once database has been initialized (e.g. after Replace Data)
+        if (isInitialized) return parsed as T;
         return parsed.length > 0 ? (parsed as T) : fallback;
       }
       if (parsed !== null && parsed !== undefined) {
@@ -379,6 +382,7 @@ export default function App() {
       localStorage.setItem('dabaco_db_realization', JSON.stringify(realization));
       localStorage.setItem('dabaco_db_cost_centers', JSON.stringify(costCenters));
       localStorage.setItem('dabaco_db_master_items', JSON.stringify(masterItems));
+      localStorage.setItem('dabaco_db_initialized', '1');
       localStorage.setItem('dabaco_db_last_saved', new Date().toISOString());
     } catch (e) {
       console.warn('Failed to auto-persist database state to storage', e);
@@ -529,9 +533,10 @@ export default function App() {
         } else {
           if (res.data.costCenters.length > 0) setCostCenters(res.data.costCenters);
           if (res.data.masterItems.length > 0) setMasterItems(res.data.masterItems);
-          if (res.data.budget.length > 0) setBudget(res.data.budget);
-          if (res.data.forecast.length > 0) setForecast(res.data.forecast);
-          if (res.data.realization.length > 0) setRealization(res.data.realization);
+          // Sync all 3 transaction arrays from cloud directly (including [] when a table was intentionally cleared/replaced)
+          setBudget(res.data.budget);
+          setForecast(res.data.forecast);
+          setRealization(res.data.realization);
 
           setDbSyncStatus('connected');
           setLastSupabaseError(null);
@@ -579,7 +584,10 @@ export default function App() {
   }, [supabaseConfig.projectUrl, supabaseConfig.anonKey, isPushingToSupabase, isDbLoading]);
 
   // Push full dataset (including users) to Supabase
-  const handlePushDataToSupabase = async (customConfig?: Partial<SupabaseConfig>) => {
+  const handlePushDataToSupabase = async (
+    customConfig?: Partial<SupabaseConfig>,
+    pushMode: 'append' | 'overwrite' = 'append'
+  ) => {
     const activeCfg = normalizeSupabaseConfig({ ...supabaseConfig, ...customConfig });
     const cfgIssue = diagnoseSupabaseConfigIssue(activeCfg);
     if (cfgIssue || !isConfigValid(activeCfg)) {
@@ -595,7 +603,11 @@ export default function App() {
 
     setIsPushingToSupabase(true);
     setLastSupabaseError(null);
-    setPushProgressMessage('Menghubungi server Supabase...');
+    setPushProgressMessage(
+      pushMode === 'overwrite'
+        ? 'Membersihkan data lama & mengunggah data pengganti ke Supabase...'
+        : 'Menghubungi server Supabase...'
+    );
     try {
       const res = await pushDatabaseToSupabase(
         {
@@ -607,7 +619,18 @@ export default function App() {
           users
         },
         activeCfg,
-        (step) => setPushProgressMessage(step)
+        (step) => setPushProgressMessage(step),
+        {
+          mode: pushMode,
+          replaceMasters: pushMode === 'overwrite',
+          tables: {
+            costCenters: true,
+            masterItems: true,
+            budget: true,
+            forecast: true,
+            realization: true
+          }
+        }
       );
 
       if (res.success && res.counts) {
@@ -624,7 +647,9 @@ export default function App() {
           })
         );
         showToast(
-          `Sukses push ke Supabase! (${res.counts.budget} Budget, ${res.counts.forecast} Forecast, ${res.counts.realization} Realisasi kas berhasil diunggah)`,
+          pushMode === 'overwrite'
+            ? `Replace Supabase sukses! Data lama dibersihkan & diganti dengan ${res.counts.budget} Budget, ${res.counts.forecast} Forecast, ${res.counts.realization} Realisasi.`
+            : `Sukses push ke Supabase! (${res.counts.budget} Budget, ${res.counts.forecast} Forecast, ${res.counts.realization} Realisasi kas berhasil diunggah)`,
           'success'
         );
       } else {
@@ -967,7 +992,7 @@ export default function App() {
     idPrefix: string
   ): T[] => {
     const timestamp = Date.now();
-    if (mode === 'overwrite') {
+    if (mode === 'overwrite' || mode === 'replace_all') {
       return records.map((r, idx) => ({ ...r, id: `${idPrefix}-bulk-${timestamp}-${idx}` } as T));
     }
     if (mode === 'append') {
@@ -1002,7 +1027,7 @@ export default function App() {
     mode: ImportWriteMode
   ): RealizationRecord[] => {
     const timestamp = Date.now();
-    if (mode === 'overwrite') {
+    if (mode === 'overwrite' || mode === 'replace_all') {
       return records.map((r, idx) => ({ ...r, id: `r-bulk-${timestamp}-${idx}` }));
     }
     if (mode === 'append') {
@@ -1059,25 +1084,105 @@ export default function App() {
     return [...toPrepend, ...next];
   };
 
+  const syncMastersForTransactions = (
+    bList: BudgetRecord[],
+    fList: ForecastRecord[],
+    rList: RealizationRecord[],
+    pruneUnused: boolean,
+    optionalItemNames: Record<string, string> = {}
+  ) => {
+    let seedItems = masterItems;
+    let seedCCs = costCenters;
+    if (pruneUnused) {
+      const usedCC = new Set<string>();
+      const usedItems = new Set<string>();
+      [...bList, ...fList, ...rList].forEach(row => {
+        if (row.costCenter) usedCC.add(row.costCenter.trim().toUpperCase());
+        if (row.item) usedItems.add(row.item.trim().toUpperCase());
+      });
+      seedCCs = costCenters.filter(c => usedCC.has(c.code.trim().toUpperCase()));
+      seedItems = masterItems.filter(i => usedItems.has(i.code.trim().toUpperCase()));
+    }
+
+    const { updatedMasterItems, updatedCostCenters } = extractAndSyncMasterData(
+      bList,
+      fList,
+      rList,
+      seedItems,
+      seedCCs
+    );
+
+    const enrichedItems = updatedMasterItems.map(it => {
+      const providedName = optionalItemNames[it.code.toUpperCase()];
+      if (providedName && (!it.name || it.name === it.code)) {
+        return { ...it, name: providedName };
+      }
+      return it;
+    });
+
+    return { nextCostCenters: updatedCostCenters, nextMasterItems: enrichedItems };
+  };
+
   const handleBatchAddBudget = (records: Omit<BudgetRecord, 'id'>[], mode: ImportWriteMode = 'append') => {
     const nextBudget = applyMonthlyBatch(budget, records, mode, 'b');
+    const isReplaceAll = mode === 'replace_all';
+    const nextForecast = isReplaceAll ? [] : forecast;
+    const nextRealization = isReplaceAll ? [] : realization;
+
+    const { nextCostCenters, nextMasterItems } = syncMastersForTransactions(
+      nextBudget,
+      nextForecast,
+      nextRealization,
+      isReplaceAll
+    );
+
     setBudget(nextBudget);
-    const supaMode: 'append' | 'overwrite' = mode === 'overwrite' ? 'overwrite' : 'append';
+    if (isReplaceAll) {
+      setForecast([]);
+      setRealization([]);
+      setAlerts([]);
+    }
+    setCostCenters(nextCostCenters);
+    setMasterItems(nextMasterItems);
+
+    const supaMode: 'append' | 'overwrite' = mode === 'overwrite' || isReplaceAll ? 'overwrite' : 'append';
     if (isConfigValid(supabaseConfig)) {
       void pushDatabaseToSupabase(
-        { costCenters, masterItems, budget: nextBudget, forecast, realization },
+        {
+          costCenters: nextCostCenters,
+          masterItems: nextMasterItems,
+          budget: nextBudget,
+          forecast: nextForecast,
+          realization: nextRealization
+        },
         supabaseConfig,
         undefined,
-        { mode: supaMode, tables: { budget: true, costCenters: true, masterItems: true, forecast: false, realization: false } }
+        {
+          mode: supaMode,
+          replaceMasters: isReplaceAll,
+          tables: {
+            budget: true,
+            costCenters: true,
+            masterItems: true,
+            forecast: isReplaceAll,
+            realization: isReplaceAll
+          }
+        }
       ).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
           stampLastSyncNow();
+        } else {
+          setDbSyncStatus('error');
+          setLastSupabaseError({ message: res.error || 'Gagal sinkron ke Supabase', diagnosticType: res.diagnosticType || 'unknown' });
+          showToast(res.error || 'Data lokal tersimpan, tetapi gagal sinkron ke Supabase.', 'error');
         }
       });
     }
-    if (mode === 'overwrite') {
-      showToast(`Berhasil menimpa seluruh data Budget Plan dengan ${records.length} baris baru!`);
+    if (isReplaceAll) {
+      showToast(`Replace total selesai! Seluruh data lama dihapus dan diganti dengan ${records.length} data Budget Plan baru.`);
+    } else if (mode === 'overwrite') {
+      showToast(`Berhasil mereplace seluruh data Budget Plan dengan ${records.length} baris baru!`);
     } else if (mode === 'upsert') {
       showToast(`Berhasil memperbarui & menyinkronkan ${records.length} data Budget Plan!`);
     } else {
@@ -1133,23 +1238,64 @@ export default function App() {
 
   const handleBatchAddForecast = (records: Omit<ForecastRecord, 'id'>[], mode: ImportWriteMode = 'append') => {
     const nextForecast = applyMonthlyBatch(forecast, records, mode, 'f');
+    const isReplaceAll = mode === 'replace_all';
+    const nextBudget = isReplaceAll ? [] : budget;
+    const nextRealization = isReplaceAll ? [] : realization;
+
+    const { nextCostCenters, nextMasterItems } = syncMastersForTransactions(
+      nextBudget,
+      nextForecast,
+      nextRealization,
+      isReplaceAll
+    );
+
     setForecast(nextForecast);
-    const supaMode: 'append' | 'overwrite' = mode === 'overwrite' ? 'overwrite' : 'append';
+    if (isReplaceAll) {
+      setBudget([]);
+      setRealization([]);
+      setAlerts([]);
+    }
+    setCostCenters(nextCostCenters);
+    setMasterItems(nextMasterItems);
+
+    const supaMode: 'append' | 'overwrite' = mode === 'overwrite' || isReplaceAll ? 'overwrite' : 'append';
     if (isConfigValid(supabaseConfig)) {
       void pushDatabaseToSupabase(
-        { costCenters, masterItems, budget, forecast: nextForecast, realization },
+        {
+          costCenters: nextCostCenters,
+          masterItems: nextMasterItems,
+          budget: nextBudget,
+          forecast: nextForecast,
+          realization: nextRealization
+        },
         supabaseConfig,
         undefined,
-        { mode: supaMode, tables: { forecast: true, costCenters: true, masterItems: true, budget: false, realization: false } }
+        {
+          mode: supaMode,
+          replaceMasters: isReplaceAll,
+          tables: {
+            forecast: true,
+            costCenters: true,
+            masterItems: true,
+            budget: isReplaceAll,
+            realization: isReplaceAll
+          }
+        }
       ).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
           stampLastSyncNow();
+        } else {
+          setDbSyncStatus('error');
+          setLastSupabaseError({ message: res.error || 'Gagal sinkron ke Supabase', diagnosticType: res.diagnosticType || 'unknown' });
+          showToast(res.error || 'Data lokal tersimpan, tetapi gagal sinkron ke Supabase.', 'error');
         }
       });
     }
-    if (mode === 'overwrite') {
-      showToast(`Berhasil menimpa seluruh data Forecast dengan ${records.length} baris baru!`);
+    if (isReplaceAll) {
+      showToast(`Replace total selesai! Seluruh data lama dihapus dan diganti dengan ${records.length} data Forecast baru.`);
+    } else if (mode === 'overwrite') {
+      showToast(`Berhasil mereplace seluruh data Forecast dengan ${records.length} baris baru!`);
     } else if (mode === 'upsert') {
       showToast(`Berhasil memperbarui & menyinkronkan ${records.length} data Forecast!`);
     } else {
@@ -1222,70 +1368,32 @@ export default function App() {
 
   const handleBatchAddRealization = (records: Omit<RealizationRecord, 'id'>[], mode: ImportWriteMode = 'append') => {
     const nextRealization = applyRealizationBatch(realization, records, mode);
-    setRealization(nextRealization);
-    const supaMode: 'append' | 'overwrite' = mode === 'overwrite' ? 'overwrite' : 'append';
-    if (isConfigValid(supabaseConfig)) {
-      void pushDatabaseToSupabase(
-        { costCenters, masterItems, budget, forecast, realization: nextRealization },
-        supabaseConfig,
-        undefined,
-        { mode: supaMode, tables: { realization: true, costCenters: true, masterItems: true, budget: false, forecast: false } }
-      ).then(res => {
-        if (res.success) {
-          setDbSyncStatus('connected');
-          stampLastSyncNow();
-        }
-      });
-    }
-    if (mode === 'overwrite') {
-      showToast(`Berhasil menimpa seluruh data Realisasi dengan ${records.length} baris baru!`);
-    } else if (mode === 'upsert') {
-      showToast(`Berhasil memperbarui & menyinkronkan ${records.length} data Realisasi!`);
-    } else {
-      showToast(`Berhasil menambahkan ${records.length} data Realisasi baru!`);
-    }
-  };
+    const isReplaceAll = mode === 'replace_all';
+    const nextBudget = isReplaceAll ? [] : budget;
+    const nextForecast = isReplaceAll ? [] : forecast;
 
-  const handleUnifiedBatchImport = (payload: UnifiedImportPayload, mode: ImportWriteMode = 'upsert') => {
-    const nextBudget = payload.includedTargets.budget
-      ? applyMonthlyBatch(budget, payload.budget, mode, 'b')
-      : budget;
-    const nextForecast = payload.includedTargets.forecast
-      ? applyMonthlyBatch(forecast, payload.forecast, mode, 'f')
-      : forecast;
-    const nextRealization = payload.includedTargets.realization
-      ? applyRealizationBatch(realization, payload.realization, mode)
-      : realization;
-
-    // Auto-sync any new Cost Centers & Master Items discovered in the Excel upload
-    const { updatedMasterItems, updatedCostCenters } = extractAndSyncMasterData(
+    const { nextCostCenters, nextMasterItems } = syncMastersForTransactions(
       nextBudget,
       nextForecast,
       nextRealization,
-      masterItems,
-      costCenters
+      isReplaceAll
     );
 
-    const enrichedItems = updatedMasterItems.map(it => {
-      const providedName = payload.optionalItemNames[it.code.toUpperCase()];
-      if (providedName && (!it.name || it.name === it.code)) {
-        return { ...it, name: providedName };
-      }
-      return it;
-    });
-
-    setBudget(nextBudget);
-    setForecast(nextForecast);
     setRealization(nextRealization);
-    setMasterItems(enrichedItems);
-    setCostCenters(updatedCostCenters);
+    if (isReplaceAll) {
+      setBudget([]);
+      setForecast([]);
+      setAlerts([]);
+    }
+    setCostCenters(nextCostCenters);
+    setMasterItems(nextMasterItems);
 
+    const supaMode: 'append' | 'overwrite' = mode === 'overwrite' || isReplaceAll ? 'overwrite' : 'append';
     if (isConfigValid(supabaseConfig)) {
-      const supaMode: 'append' | 'overwrite' = mode === 'overwrite' ? 'overwrite' : 'append';
       void pushDatabaseToSupabase(
         {
-          costCenters: updatedCostCenters,
-          masterItems: enrichedItems,
+          costCenters: nextCostCenters,
+          masterItems: nextMasterItems,
           budget: nextBudget,
           forecast: nextForecast,
           realization: nextRealization
@@ -1294,25 +1402,114 @@ export default function App() {
         undefined,
         {
           mode: supaMode,
+          replaceMasters: isReplaceAll,
           tables: {
+            realization: true,
             costCenters: true,
             masterItems: true,
-            budget: payload.includedTargets.budget,
-            forecast: payload.includedTargets.forecast,
-            realization: payload.includedTargets.realization
+            budget: isReplaceAll,
+            forecast: isReplaceAll
           }
         }
       ).then(res => {
         if (res.success) {
           setDbSyncStatus('connected');
           stampLastSyncNow();
+        } else {
+          setDbSyncStatus('error');
+          setLastSupabaseError({ message: res.error || 'Gagal sinkron ke Supabase', diagnosticType: res.diagnosticType || 'unknown' });
+          showToast(res.error || 'Data lokal tersimpan, tetapi gagal sinkron ke Supabase.', 'error');
+        }
+      });
+    }
+    if (isReplaceAll) {
+      showToast(`Replace total selesai! Seluruh data lama dihapus dan diganti dengan ${records.length} data Realisasi baru.`);
+    } else if (mode === 'overwrite') {
+      showToast(`Berhasil mereplace seluruh data Realisasi dengan ${records.length} baris baru!`);
+    } else if (mode === 'upsert') {
+      showToast(`Berhasil memperbarui & menyinkronkan ${records.length} data Realisasi!`);
+    } else {
+      showToast(`Berhasil menambahkan ${records.length} data Realisasi baru!`);
+    }
+  };
+
+  const handleUnifiedBatchImport = (payload: UnifiedImportPayload, mode: ImportWriteMode = 'upsert') => {
+    const isReplaceAll = mode === 'replace_all';
+    const nextBudget = isReplaceAll || payload.includedTargets.budget
+      ? applyMonthlyBatch(budget, payload.budget, mode, 'b')
+      : budget;
+    const nextForecast = isReplaceAll || payload.includedTargets.forecast
+      ? applyMonthlyBatch(forecast, payload.forecast, mode, 'f')
+      : forecast;
+    const nextRealization = isReplaceAll || payload.includedTargets.realization
+      ? applyRealizationBatch(realization, payload.realization, mode)
+      : realization;
+
+    const { nextCostCenters, nextMasterItems } = syncMastersForTransactions(
+      nextBudget,
+      nextForecast,
+      nextRealization,
+      isReplaceAll,
+      payload.optionalItemNames
+    );
+
+    setBudget(nextBudget);
+    setForecast(nextForecast);
+    setRealization(nextRealization);
+    setMasterItems(nextMasterItems);
+    setCostCenters(nextCostCenters);
+    if (isReplaceAll) {
+      setAlerts([]);
+    }
+
+    if (isConfigValid(supabaseConfig)) {
+      const supaMode: 'append' | 'overwrite' = mode === 'overwrite' || isReplaceAll ? 'overwrite' : 'append';
+      void pushDatabaseToSupabase(
+        {
+          costCenters: nextCostCenters,
+          masterItems: nextMasterItems,
+          budget: nextBudget,
+          forecast: nextForecast,
+          realization: nextRealization
+        },
+        supabaseConfig,
+        undefined,
+        {
+          mode: supaMode,
+          replaceMasters: isReplaceAll,
+          tables: {
+            costCenters: true,
+            masterItems: true,
+            budget: isReplaceAll || payload.includedTargets.budget,
+            forecast: isReplaceAll || payload.includedTargets.forecast,
+            realization: isReplaceAll || payload.includedTargets.realization
+          }
+        }
+      ).then(res => {
+        if (res.success) {
+          setDbSyncStatus('connected');
+          stampLastSyncNow();
+        } else {
+          setDbSyncStatus('error');
+          setLastSupabaseError({ message: res.error || 'Gagal sinkron ke Supabase', diagnosticType: res.diagnosticType || 'unknown' });
+          showToast(res.error || 'Data lokal tersimpan, tetapi gagal sinkron ke Supabase.', 'error');
         }
       });
     }
 
-    showToast(
-      `Update Excel Terpadu selesai: ${payload.budget.length} Budget, ${payload.forecast.length} Forecast, ${payload.realization.length} Realisasi tersimpan!`
-    );
+    if (isReplaceAll) {
+      showToast(
+        `Replace total berhasil! Data lama dihapus & digantikan dengan ${payload.budget.length} Budget, ${payload.forecast.length} Forecast, ${payload.realization.length} Realisasi baru.`
+      );
+    } else if (mode === 'overwrite') {
+      showToast(
+        `Replace tabel selesai: ${payload.budget.length} Budget, ${payload.forecast.length} Forecast, ${payload.realization.length} Realisasi menggantikan data tabel sebelumnya.`
+      );
+    } else {
+      showToast(
+        `Update Excel Terpadu selesai: ${payload.budget.length} Budget, ${payload.forecast.length} Forecast, ${payload.realization.length} Realisasi tersimpan!`
+      );
+    }
   };
 
   // Local Database Overwrite and Merge Handlers for Database Management Console

@@ -51,7 +51,7 @@ interface SupabaseViewProps {
     forecast: number;
     realization: number;
   };
-  onPushData?: (customConfig?: Partial<SupabaseConfig>) => Promise<void>;
+  onPushData?: (customConfig?: Partial<SupabaseConfig>, pushMode?: 'append' | 'overwrite') => Promise<void>;
   isPushing?: boolean;
   pushProgress?: string;
   onReloadData?: (customConfig?: Partial<SupabaseConfig>) => Promise<void>;
@@ -101,6 +101,7 @@ export const SupabaseView: React.FC<SupabaseViewProps> = ({
       return false;
     }
   });
+  const [pushWriteMode, setPushWriteMode] = useState<'overwrite' | 'append'>('overwrite');
 
   useEffect(() => {
     setProjectUrl(config.projectUrl || '');
@@ -354,14 +355,18 @@ CREATE POLICY "Allow all for app_users" ON public.app_users FOR ALL TO public US
     }
   };
 
-  const handleTriggerPush = async () => {
+  const handleTriggerPush = async (overrideMode?: 'append' | 'overwrite') => {
     setTestResult(null);
     const { cleanedUrl, cleanedKey } = handleSaveCredentials(true);
+    const modeToUse = overrideMode || pushWriteMode;
     if (onPushData) {
-      await onPushData({
-        projectUrl: cleanedUrl,
-        anonKey: cleanedKey
-      });
+      await onPushData(
+        {
+          projectUrl: cleanedUrl,
+          anonKey: cleanedKey
+        },
+        modeToUse
+      );
     }
   };
 
@@ -431,12 +436,23 @@ CREATE POLICY "Allow all for app_users" ON public.app_users FOR ALL TO public US
           </button>
 
           <button
-            onClick={handleTriggerPush}
+            onClick={() => handleTriggerPush()}
             disabled={isPushing}
-            className="flex items-center gap-2 px-4.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-600/25 transition cursor-pointer disabled:opacity-50"
+            data-i18n-native="true"
+            className={`flex items-center gap-2 px-4.5 py-2 rounded-xl text-white font-bold text-xs shadow-md transition cursor-pointer disabled:opacity-50 ${
+              pushWriteMode === 'overwrite'
+                ? 'bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 shadow-rose-600/25'
+                : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-600/25'
+            }`}
           >
             <UploadCloud className={`w-4 h-4 ${isPushing ? 'animate-bounce' : ''}`} />
-            <span>{isPushing ? 'Sedang Push...' : 'Push Data ke Supabase'}</span>
+            <span>
+              {isPushing
+                ? tr('Sedang Push...', 'Pushing...')
+                : pushWriteMode === 'overwrite'
+                  ? tr('Push & Replace Data Supabase', 'Push & Replace Supabase Data')
+                  : tr('Push & Gabung ke Supabase', 'Push & Merge to Supabase')}
+            </span>
           </button>
         </div>
       </div>
@@ -528,13 +544,101 @@ CREATE POLICY "Allow all for app_users" ON public.app_users FOR ALL TO public US
               <span>{isLoadingData ? 'Memuat Data...' : 'Reload dari Database'}</span>
             </button>
             <button
-              onClick={handleTriggerPush}
+              onClick={() => handleTriggerPush()}
               disabled={isPushing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer disabled:opacity-50"
-              title="Kirim dan timpa data di Supabase dengan dataset saat ini"
+              data-i18n-native="true"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white shadow-sm transition cursor-pointer disabled:opacity-50 ${
+                pushWriteMode === 'overwrite'
+                  ? 'bg-amber-600 hover:bg-amber-500'
+                  : 'bg-emerald-600 hover:bg-emerald-500'
+              }`}
+              title={
+                pushWriteMode === 'overwrite'
+                  ? tr('Hapus data lama di Supabase dan ganti total dengan dataset aktif saat ini', 'Delete old Supabase rows and replace completely with current active dataset')
+                  : tr('Tambahkan dan perbarui data di Supabase tanpa menghapus data lama', 'Append and upsert data to Supabase without deleting old records')
+              }
             >
               <UploadCloud className={`w-3.5 h-3.5 ${isPushing ? 'animate-spin' : ''}`} />
-              <span>{isPushing ? 'Mengunggah...' : 'Push Sekarang'}</span>
+              <span>
+                {isPushing
+                  ? tr('Mengunggah...', 'Uploading...')
+                  : pushWriteMode === 'overwrite'
+                    ? tr('Push & Replace Lama', 'Push & Replace Old')
+                    : tr('Push Sekarang (Gabung)', 'Push Now (Merge)')}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mode Unggah Database: Replace Data Lama vs Gabung/Upsert */}
+        <div
+          data-i18n-native="true"
+          className={`p-3 rounded-2xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+            pushWriteMode === 'overwrite'
+              ? darkMode
+                ? 'bg-amber-950/20 border-amber-500/30'
+                : 'bg-amber-50/70 border-amber-200'
+              : darkMode
+                ? 'bg-slate-800/40 border-slate-700/70'
+                : 'bg-slate-50 border-slate-200'
+          }`}
+        >
+          <div className="flex items-start gap-2.5 text-xs">
+            <AlertTriangle
+              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                pushWriteMode === 'overwrite' ? 'text-amber-500' : 'text-emerald-500'
+              }`}
+            />
+            <div>
+              <span className={`font-bold ${darkMode ? 'text-slate-100' : 'text-slate-800'}`}>
+                {pushWriteMode === 'overwrite'
+                  ? tr('Mode Replace Data Aktif (Direkomendasikan untuk Data Baru):', 'Replace Data Mode Active (Recommended for New Datasets):')
+                  : tr('Mode Gabung / Upsert Aktif:', 'Merge / Upsert Mode Active:')}
+              </span>{' '}
+              <span className={darkMode ? 'text-slate-300' : 'text-slate-600'}>
+                {pushWriteMode === 'overwrite'
+                  ? tr(
+                      'Saat Push ditekan, seluruh data Budget, Forecast, Realisasi, dan Master lama di Supabase akan dihapus bersih terlebih dahulu agar tidak ikut terhitung bersama data baru.',
+                      'When Push is clicked, all previous Budget, Forecast, Realization, and Master data in Supabase are completely cleared first so old records do not mix into new calculations.'
+                    )
+                  : tr(
+                      'Menambahkan baris baru dan memperbarui ID yang sama tanpa menghapus data sebelumnya di Supabase.',
+                      'Appends new rows and updates matching IDs without deleting previously saved cloud records.'
+                    )}
+              </span>
+            </div>
+          </div>
+
+          <div
+            className={`inline-flex rounded-xl p-1 border shrink-0 self-start lg:self-center ${
+              darkMode ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setPushWriteMode('overwrite')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                pushWriteMode === 'overwrite'
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : darkMode
+                    ? 'text-slate-400 hover:text-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tr('Replace Data Lama', 'Replace Old Data')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPushWriteMode('append')}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                pushWriteMode === 'append'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : darkMode
+                    ? 'text-slate-400 hover:text-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tr('Tambah / Gabung', 'Append / Merge')}
             </button>
           </div>
         </div>

@@ -537,6 +537,7 @@ export async function fetchDatabaseFromSupabase(config: SupabaseConfig): Promise
 
 export interface PushOptions {
   mode?: 'append' | 'overwrite'; // 'append' = upsert/add without deleting; 'overwrite' = clean tables first
+  replaceMasters?: boolean; // Only delete master_items / master_cost_center when replacing full dataset
   tables?: {
     costCenters?: boolean;
     masterItems?: boolean;
@@ -921,7 +922,7 @@ export async function pushDatabaseToSupabase(
 
     // If Overwrite mode is chosen: delete existing records from chosen tables first (in reverse dependency order)
     if (options?.mode === 'overwrite') {
-      onProgress?.('Membersihkan data lama di Supabase (Mode Menimpa)...');
+      onProgress?.('Membersihkan data lama di Supabase (Mode Replace / Menimpa)...');
       if (selectedTables.realization) {
         const { error } = await client
           .from('realization')
@@ -943,14 +944,19 @@ export async function pushDatabaseToSupabase(
           .neq('id', '00000000-0000-0000-0000-000000000000');
         if (error) throw wrapTableError('budget_plan (delete)', error);
       }
-      if (selectedTables.masterItems) {
+      // Only delete master tables if explicitly requested OR all 3 transaction tables are being replaced (prevents FK violation)
+      const safeToDeleteMasters =
+        options.replaceMasters === true ||
+        (selectedTables.budget && selectedTables.forecast && selectedTables.realization && options.replaceMasters !== false);
+
+      if (safeToDeleteMasters && selectedTables.masterItems) {
         const { error } = await client
           .from('master_items')
           .delete()
           .neq('code', '__NON_EXISTING_CODE__');
         if (error) throw wrapTableError('master_items (delete)', error);
       }
-      if (selectedTables.costCenters) {
+      if (safeToDeleteMasters && selectedTables.costCenters) {
         const { error } = await client
           .from('master_cost_center')
           .delete()

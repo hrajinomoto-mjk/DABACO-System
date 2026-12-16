@@ -1294,29 +1294,52 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({
                 </table>
               </div>
 
-              {/* Write Mode Selector (Upsert vs Append vs Overwrite) */}
+              {/* Write Mode Selector (Replace Total vs Replace Table vs Smart Sync vs Append) */}
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-3">
                 <div>
                   <h5 className="text-xs font-bold text-slate-900 dark:text-white">
-                    {tr('Metode Update ke Database:', 'Database Update Method:')}
+                    {tr('Metode Penyimpanan ke Database:', 'Database Write Method:')}
                   </h5>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     {tr(
-                      'Pilih cara sistem menggabungkan data Excel ini ke Budget, Forecast, dan Realisasi.',
-                      'Choose how the system applies these rows to Budget, Forecast, and Realization.'
+                      'Pilih "Replace Total Dataset" jika ingin menghapus seluruh data sebelumnya agar tidak ikut terhitung bersama unggahan baru.',
+                      'Choose "Replace Full Dataset" to clear all previous data so old records are excluded from calculations.'
                     )}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {[
+                    {
+                      id: 'replace_all' as ImportWriteMode,
+                      title: tr('Replace Total Dataset (Ganti Semua Data Lama)', 'Replace Full Dataset (Clear All Old Data)'),
+                      tag: tr('Bersih · Anti Gabung', 'Clean Replace'),
+                      tagClass: 'text-rose-600 dark:text-rose-400',
+                      desc: tr(
+                        'Menghapus seluruh Budget, Forecast & Realisasi sebelumnya (lokal & cloud), lalu menggantinya hanya dengan file unggahan baru ini agar data lama tidak ikut perhitungan.',
+                        'Clears all previous Budget, Forecast & Realization data (local & cloud) and replaces them exclusively with this upload.'
+                      ),
+                      activeClass: 'border-rose-500 bg-rose-500/10 ring-1 ring-rose-500/50'
+                    },
+                    {
+                      id: 'overwrite' as ImportWriteMode,
+                      title: tr('Replace Tabel Terisi (Ganti Tabel yang Diunggah)', 'Replace Populated Tables Only'),
+                      tag: tr('Per-Tabel', 'Per-Table'),
+                      tagClass: 'text-amber-600 dark:text-amber-400',
+                      desc: tr(
+                        'Mengganti total hanya pada tabel yang memiliki data di file ini (misal Budget saja), tanpa menghapus tabel lain yang kolomnya dikosongkan.',
+                        'Replaces existing records only for tables populated in this uploaded file, leaving untouched tables intact.'
+                      ),
+                      activeClass: 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/50'
+                    },
                     {
                       id: 'upsert' as ImportWriteMode,
                       title: tr('Update & Tambah (Smart Sync)', 'Update & Insert (Smart Sync)'),
-                      tag: tr('Rekomendasi', 'Recommended'),
+                      tag: tr('Gabung Cerdas', 'Merge Keys'),
+                      tagClass: 'text-emerald-600 dark:text-emerald-400',
                       desc: tr(
-                        'Memperbarui nominal data yang Periode + Cost Center + Item-nya sudah ada dan menambah baris baru tanpa duplikasi.',
-                        'Updates matching Year + Month + Cost Center + Item rows in place and inserts new rows cleanly.'
+                        'Memperbarui nominal baris yang Periode + Cost Center + Item-nya cocok dan menambah baris baru tanpa menghapus data lama.',
+                        'Updates matching Year + Month + Cost Center + Item rows and inserts new rows while keeping existing records.'
                       ),
                       activeClass: 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/50'
                     },
@@ -1324,21 +1347,12 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({
                       id: 'append' as ImportWriteMode,
                       title: tr('Tambahkan Baru (Append)', 'Append New Only'),
                       tag: '',
+                      tagClass: '',
                       desc: tr(
-                        'Menambahkan semua baris sebagai entri baru tanpa mengubah atau menimpa data lama.',
-                        'Appends all rows as new records without modifying existing records.'
+                        'Menambahkan semua baris valid sebagai entri baru di atas data sebelumnya tanpa menimpa baris lama.',
+                        'Appends all valid rows as new records alongside existing records.'
                       ),
                       activeClass: 'border-blue-500 bg-blue-500/10 ring-1 ring-blue-500/50'
-                    },
-                    {
-                      id: 'overwrite' as ImportWriteMode,
-                      title: tr('Timpa Total (Overwrite)', 'Overwrite Dataset'),
-                      tag: '',
-                      desc: tr(
-                        'Menggantikan seluruh data pada tabel yang diisi pada dokumen Excel ini.',
-                        'Replaces existing records for the tables populated in this uploaded file.'
-                      ),
-                      activeClass: 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/50'
                     }
                   ].map(m => (
                     <button
@@ -1366,7 +1380,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({
                         <div className="text-xs font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-1">
                           <span>{m.title}</span>
                           {m.tag && (
-                            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            <span className={`text-[10px] font-semibold ${m.tagClass}`}>
                               · {m.tag}
                             </span>
                           )}
@@ -1376,6 +1390,37 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({
                     </button>
                   ))}
                 </div>
+
+                {(importMode === 'replace_all' || importMode === 'overwrite') && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
+                      importMode === 'replace_all'
+                        ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
+                        : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-200'
+                    }`}
+                  >
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="leading-relaxed">
+                      {importMode === 'replace_all' ? (
+                        <span>
+                          <strong>{tr('Mode Replace Total Aktif:', 'Full Replace Mode Active:')}</strong>{' '}
+                          {tr(
+                            `Seluruh data sebelumnya (${budget.length} Budget, ${forecast.length} Forecast, ${realization.length} Realisasi) akan dihapus total dan TIDAK akan ikut dalam perhitungan Dashboard maupun Laporan.`,
+                            `All existing records (${budget.length} Budget, ${forecast.length} Forecast, ${realization.length} Realization) will be completely deleted and excluded from all Dashboard & Report calculations.`
+                          )}
+                        </span>
+                      ) : (
+                        <span>
+                          <strong>{tr('Mode Replace Tabel Terisi Aktif:', 'Table Overwrite Mode Active:')}</strong>{' '}
+                          {tr(
+                            'Data sebelumnya pada tabel yang terisi dalam unggahan ini akan digantikan penuh oleh data baru agar tidak terhitung ganda.',
+                            'Existing records in the tables populated by this upload will be completely replaced so old rows are not double-counted.'
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1389,13 +1434,27 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({
 
               <div className="space-y-1.5">
                 <h4 className="text-xl font-bold text-slate-900 dark:text-white">
-                  {tr('Update Dokumen Excel Berhasil Disimpan!', 'Excel Document Update Saved!')}
+                  {importMode === 'replace_all'
+                    ? tr('Replace Total Database Berhasil!', 'Full Database Replace Completed!')
+                    : importMode === 'overwrite'
+                    ? tr('Replace Data Tabel Berhasil!', 'Table Data Replace Completed!')
+                    : tr('Update Dokumen Excel Berhasil Disimpan!', 'Excel Document Update Saved!')}
                 </h4>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
-                  {tr(
-                    `Sebanyak ${importedResult.totalRows} baris Excel berhasil divalidasi dan diterapkan ke database.`,
-                    `${importedResult.totalRows} spreadsheet rows were validated and applied to the database.`
-                  )}
+                  {importMode === 'replace_all'
+                    ? tr(
+                        `Data sebelumnya telah dibersihkan dan digantikan total oleh ${importedResult.totalRows} baris unggahan baru ini (data lama tidak ikut perhitungan).`,
+                        `Previous records were cleared and replaced exclusively by ${importedResult.totalRows} new rows (old data excluded from calculations).`
+                      )
+                    : importMode === 'overwrite'
+                    ? tr(
+                        `Tabel target berhasil direplace dengan ${importedResult.totalRows} baris baru ini.`,
+                        `Target tables were cleanly replaced with ${importedResult.totalRows} new rows.`
+                      )
+                    : tr(
+                        `Sebanyak ${importedResult.totalRows} baris berhasil divalidasi dan diterapkan ke database.`,
+                        `${importedResult.totalRows} spreadsheet rows were validated and applied to the database.`
+                      )}
                 </p>
               </div>
 
@@ -1512,8 +1571,10 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({
                     <>
                       <Check className="w-4 h-4" />
                       <span>
-                        {importMode === 'overwrite'
-                          ? tr('Timpa & Simpan', 'Overwrite & Save')
+                        {importMode === 'replace_all'
+                          ? tr('Replace Total Database', 'Replace Full Database')
+                          : importMode === 'overwrite'
+                          ? tr('Replace Tabel & Simpan', 'Replace Tables & Save')
                           : importMode === 'upsert'
                           ? tr('Update & Sinkronkan', 'Update & Sync')
                           : tr('Tambahkan ke Database', 'Append to Database')}{' '}

@@ -178,7 +178,7 @@ export interface EmailSetting {
 
 export type BulkUploadTarget = 'unified' | 'budget' | 'forecast' | 'realization';
 
-export type ImportWriteMode = 'upsert' | 'append' | 'overwrite';
+export type ImportWriteMode = 'replace_all' | 'overwrite' | 'upsert' | 'append';
 
 export interface UnifiedParsedRow {
   year: number;
