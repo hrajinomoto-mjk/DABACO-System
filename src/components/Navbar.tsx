@@ -92,7 +92,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => clearInterval(timer);
   }, [locale]);
 
-  // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -198,186 +197,181 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header
       data-i18n-native="true"
-      className={`fixed top-0 right-0 left-0 ${
-        isSidebarCollapsed ? 'lg:left-20' : 'lg:left-72'
-      } z-30 border-b backdrop-blur-md transition-all duration-300 ease-in-out dabaco-navbar ${
+      className={`fixed top-0 right-0 left-0 lg:top-3 lg:right-3 ${
+        isSidebarCollapsed ? 'lg:left-[100px]' : 'lg:left-[300px]'
+      } z-30 border-b lg:border lg:rounded-[20px] backdrop-blur-md transition-all duration-300 ease-out dabaco-navbar ${
         darkMode
-          ? 'bg-[#090d16]/95 border-slate-800/80 text-white'
-          : 'bg-white/95 border-slate-200 text-slate-900 shadow-xs'
+          ? 'text-white shadow-xl shadow-black/30'
+          : 'text-slate-900 shadow-sm shadow-slate-900/[0.04]'
       }`}
     >
-      {/* Seamless Top Accent Line matching Sidebar */}
-      <div className="h-1 w-full dabaco-top-accent" />
-
-      <div className="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5 md:gap-4">
-
-        {/* ========================================================= */}
-        {/* LEFT ZONE: Mobile Menu + Single-Line Clean Title & Badge  */}
-        {/* ========================================================= */}
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
-          {/* Mobile Toggle Button */}
+      <div className="h-[66px] px-3.5 sm:px-5 lg:px-6 flex items-center justify-between gap-3">
+        {/* LEFT ZONE: Mobile Drawer Toggle + Clean 2-Line Contextual Breadcrumb Title */}
+        <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
           <button
+            type="button"
             onClick={onToggleSidebar}
-            className={`lg:hidden p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+            className={`lg:hidden w-9 h-9 flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
               darkMode
                 ? 'border-slate-800 hover:bg-slate-800 text-slate-300'
                 : 'border-slate-200 hover:bg-slate-100 text-slate-700'
             }`}
             aria-label="Toggle Navigation"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="w-4.5 h-4.5" />
           </button>
 
-          {/* Context & Title Block */}
-          <div className="min-w-0 flex items-center gap-2 sm:gap-2.5 overflow-hidden">
-            <h1 className={`text-base sm:text-lg lg:text-xl font-black tracking-tight truncate shrink-0 max-w-[200px] sm:max-w-[300px] md:max-w-none ${
-              darkMode ? 'text-white' : 'text-slate-900'
-            }`}>
+          <div className="min-w-0 flex flex-col justify-center overflow-hidden">
+            <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-none mb-1 truncate">
+              <span className="truncate">{meta.category}</span>
+              <span aria-hidden="true">/</span>
+              <span className="truncate">{tr('PT Ajinomoto Indonesia · Pabrik Mojokerto', 'PT Ajinomoto Indonesia · Mojokerto Factory')}</span>
+            </div>
+            <h1
+              className={`font-display text-base sm:text-lg font-bold tracking-tight truncate leading-tight ${
+                darkMode ? 'text-white' : 'text-slate-950'
+              }`}
+            >
               {meta.title}
             </h1>
-
-            <div className="hidden lg:flex items-center gap-1.5 shrink-0">
-              <span className="inline-flex items-center gap-1.5 font-bold uppercase text-[10px] tracking-wider px-2 py-0.5 rounded-md border whitespace-nowrap dabaco-badge-accent">
-                <span className="w-1.5 h-1.5 rounded-full animate-pulse dabaco-dot-accent" />
-                {tr('Pabrik Mojokerto', 'Mojokerto Factory')}
-              </span>
-              <span className="hidden 2xl:inline text-slate-300 dark:text-slate-700 font-normal">|</span>
-              <span className={`hidden 2xl:inline text-xs font-medium truncate max-w-[150px] ${
-                darkMode ? 'text-slate-400' : 'text-slate-500'
-              }`}>
-                {meta.category}
-              </span>
-            </div>
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* RIGHT ZONE: Structured Action Groups, Utilities & Profile */}
-        {/* ========================================================= */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-
-          {/* GROUP 1: Cloud & Data Sync Operations */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-
-            {/* Live Sync Status & Trigger Pill */}
+        {/* RIGHT ZONE: Segmented Cloud Operations Dock + Utilities + Account */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Unified Cloud & Sync Segmented Dock */}
+          <div
+            className={`inline-flex items-center rounded-xl border overflow-hidden shrink-0 ${
+              darkMode
+                ? 'bg-slate-900/70 border-slate-800'
+                : 'bg-slate-50/90 border-slate-200/90'
+            }`}
+          >
             <button
+              type="button"
               onClick={onQuickSync}
               disabled={isSyncing}
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap shrink-0 relative ${
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap relative ${
                 isSyncing
-                  ? 'bg-blue-500/10 border-blue-500/30 text-blue-500 cursor-wait'
+                  ? 'text-blue-500 cursor-wait'
                   : isAltPressed
-                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-300 ring-2 ring-amber-400/40'
+                  ? 'bg-amber-400/20 text-amber-500'
                   : darkMode
-                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400 hover:bg-emerald-500/20'
-                  : 'bg-emerald-50/80 border-emerald-200/80 text-emerald-700 hover:bg-emerald-100'
+                  ? 'text-emerald-400 hover:bg-white/5'
+                  : 'text-emerald-700 hover:bg-white'
               }`}
               title={tr('Sinkronisasi data dengan Google Sheets & Database (Ctrl+S)', 'Sync data with Google Sheets & Database (Ctrl+S)')}
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-emerald-500 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span className="font-bold hidden sm:inline">
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">
                 {isSyncing ? tr('Menyinkronkan...', 'Syncing...') : tr('Tersinkronisasi', 'Live Synced')}
               </span>
               {isAltPressed && (
-                <span className="hidden sm:inline-block px-1 py-0.2 rounded bg-amber-400 text-slate-950 font-mono font-black text-[9px] shadow-xs animate-bounce">
-                  Ctrl+S
+                <span className="hidden sm:inline-block px-1 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[9px]">
+                  ^S
                 </span>
               )}
             </button>
 
-            {/* Supabase Push & Database Quick Action */}
             {onPushToSupabase && (
-              <button
-                onClick={onPushToSupabase}
-                disabled={isPushingSupabase}
-                className={`hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  isPushingSupabase
-                    ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-400 cursor-wait'
-                    : darkMode
-                    ? 'bg-slate-800/80 border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:border-emerald-500/40 hover:text-emerald-400'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-emerald-500/40 hover:text-emerald-600 shadow-2xs'
-                }`}
-                title={tr('Push seluruh data budget, forecast, dan realisasi ke Supabase', 'Push all budget, forecast, and realization datasets to Supabase')}
-              >
-                <UploadCloud className={`w-3.5 h-3.5 text-emerald-500 shrink-0 ${isPushingSupabase ? 'animate-bounce' : ''}`} />
-                <span>{isPushingSupabase ? tr('Mengunggah...', 'Pushing...') : 'Push DB'}</span>
-              </button>
+              <>
+                <span className="w-px h-4 bg-slate-200 dark:bg-slate-800 hidden xl:block" />
+                <button
+                  type="button"
+                  onClick={onPushToSupabase}
+                  disabled={isPushingSupabase}
+                  className={`hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    isPushingSupabase
+                      ? 'text-indigo-400 cursor-wait'
+                      : darkMode
+                      ? 'text-slate-200 hover:bg-white/5 hover:text-emerald-400'
+                      : 'text-slate-700 hover:bg-white hover:text-emerald-700'
+                  }`}
+                  title={tr('Push seluruh data budget, forecast, dan realisasi ke Supabase', 'Push all budget, forecast, and realization datasets to Supabase')}
+                >
+                  <UploadCloud className={`w-3.5 h-3.5 text-emerald-500 shrink-0 ${isPushingSupabase ? 'animate-bounce' : ''}`} />
+                  <span>{isPushingSupabase ? tr('Mengunggah...', 'Pushing...') : 'Push DB'}</span>
+                </button>
+              </>
             )}
 
-            {/* Supabase Status Pill */}
             {onOpenSupabase && (
-              <button
-                onClick={onOpenSupabase}
-                className={`hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  dbSyncStatus === 'connected'
-                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-500 hover:bg-emerald-500/20'
-                    : dbSyncStatus === 'empty'
-                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-500 hover:bg-amber-500/20'
-                    : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-200'
-                }`}
-                title={tr('Status Supabase Database. Klik untuk membuka konfigurasi Supabase.', 'Supabase Database status. Click to open Supabase settings.')}
-              >
-                <Database className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>
-                  {dbSyncStatus === 'connected'
-                    ? 'Cloud DB'
-                    : dbSyncStatus === 'empty'
-                    ? tr('DB Kosong', 'Empty DB')
-                    : 'Database'}
-                </span>
-              </button>
+              <>
+                <span className="w-px h-4 bg-slate-200 dark:bg-slate-800 hidden 2xl:block" />
+                <button
+                  type="button"
+                  onClick={onOpenSupabase}
+                  className={`hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    dbSyncStatus === 'connected'
+                      ? darkMode
+                        ? 'text-emerald-400 hover:bg-white/5'
+                        : 'text-emerald-700 hover:bg-white'
+                      : dbSyncStatus === 'empty'
+                      ? 'text-amber-500 hover:bg-white/5'
+                      : 'text-slate-500 hover:bg-white/5'
+                  }`}
+                  title={tr('Status Supabase Database. Klik untuk membuka konfigurasi Supabase.', 'Supabase Database status. Click to open Supabase settings.')}
+                >
+                  <Database className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {dbSyncStatus === 'connected'
+                      ? 'Cloud DB'
+                      : dbSyncStatus === 'empty'
+                      ? tr('DB Kosong', 'Empty DB')
+                      : 'Database'}
+                  </span>
+                </button>
+              </>
             )}
           </div>
 
-          {/* Enterprise ID | EN Language Switcher */}
+          {/* Language Switcher */}
           <LanguageSwitcher darkMode={darkMode} onLanguageChange={onLanguageChange} />
 
-          {/* Divider */}
-          <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
-
-          {/* GROUP 2: Utility Cluster (Shortcuts, Multi-Theme Picker, Quick Mode Toggle, Notifications) */}
-          <div className={`inline-flex items-center p-0.5 rounded-xl border ${
-            darkMode
-              ? 'bg-slate-800/60 border-slate-700/70'
-              : 'bg-slate-100/80 border-slate-200/90 shadow-2xs'
-          }`}>
-
-            {/* Keyboard Shortcuts Cheatsheet Button */}
+          {/* Compact Utility Cluster */}
+          <div
+            className={`inline-flex items-center p-0.5 rounded-xl border shrink-0 ${
+              darkMode
+                ? 'bg-slate-900/70 border-slate-800'
+                : 'bg-slate-50/90 border-slate-200/90'
+            }`}
+          >
             {onOpenShortcutsHelp && (
               <button
+                type="button"
                 onClick={onOpenShortcutsHelp}
-                className={`p-1.5 sm:p-2 rounded-lg transition-all cursor-pointer relative ${
+                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer relative ${
                   darkMode
-                    ? 'hover:bg-slate-700/70 text-slate-300 hover:text-amber-400'
-                    : 'hover:bg-white text-slate-600 hover:text-amber-600 hover:shadow-2xs'
+                    ? 'hover:bg-slate-800 text-slate-300 hover:text-amber-400'
+                    : 'hover:bg-white text-slate-600 hover:text-amber-600'
                 }`}
                 title={tr('Panduan Pintasan Keyboard (Tekan ?)', 'Keyboard Shortcuts Guide (Press ?)')}
               >
-                <Keyboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 dark:text-amber-400" />
+                <Keyboard className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
                 {isAltPressed && (
-                  <span className="absolute -bottom-1 -right-1 px-1 py-0.2 rounded bg-amber-400 text-slate-950 font-mono font-black text-[8px] shadow-sm animate-bounce">
+                  <span className="absolute -bottom-1 -right-1 px-1 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[8px]">
                     ?
                   </span>
                 )}
               </button>
             )}
 
-            {/* Professional Multi-Theme Picker Popover */}
             {onSelectTheme && (
               <div className="relative" ref={themeDropdownRef}>
                 <button
+                  type="button"
                   onClick={() => {
                     setThemeDropdownOpen(prev => !prev);
                     setUserDropdownOpen(false);
                   }}
-                  className={`p-1.5 sm:p-2 rounded-lg transition-all cursor-pointer relative flex items-center gap-1 ${
+                  className={`h-8 px-2 rounded-lg transition-colors cursor-pointer flex items-center gap-1 ${
                     themeDropdownOpen
                       ? darkMode
-                        ? 'bg-slate-700 text-white'
+                        ? 'bg-slate-800 text-white'
                         : 'bg-white text-slate-900 shadow-2xs'
                       : darkMode
-                      ? 'hover:bg-slate-700/70 text-slate-300 hover:text-white'
-                      : 'hover:bg-white text-slate-700 hover:shadow-2xs'
+                      ? 'hover:bg-slate-800 text-slate-300 hover:text-white'
+                      : 'hover:bg-white text-slate-700'
                   }`}
                   title={tr(
                     `Tema Aktif: ${currentThemeObj.name} — Klik untuk ganti tema`,
@@ -385,7 +379,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   )}
                   aria-label={tr('Pilih Tema Tampilan', 'Choose Interface Theme')}
                 >
-                  <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <Palette className="w-3.5 h-3.5" />
                   <span
                     className="w-2 h-2 rounded-full ring-1 ring-black/15 dark:ring-white/30 shrink-0"
                     style={{ backgroundColor: currentThemeObj.swatches.accent }}
@@ -394,7 +388,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 {themeDropdownOpen && (
                   <div
-                    className={`absolute right-0 mt-2.5 w-80 sm:w-[340px] rounded-2xl border shadow-2xl p-3 z-50 transition-all animate-in fade-in zoom-in-95 duration-150 ${
+                    className={`absolute right-0 mt-2.5 w-80 sm:w-[340px] rounded-2xl border shadow-2xl p-3 z-50 transition-all ${
                       darkMode
                         ? 'bg-[#0f1422] border-slate-700/90 text-white shadow-black/70'
                         : 'bg-white border-slate-200 text-slate-900 shadow-slate-300/50'
@@ -402,22 +396,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                   >
                     <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-200/80 dark:border-slate-800">
                       <div>
-                        <p className="text-xs font-extrabold tracking-tight flex items-center gap-1.5">
+                        <p className="text-xs font-bold tracking-tight flex items-center gap-1.5">
                           <Palette className="w-3.5 h-3.5" style={{ color: currentThemeObj.swatches.accent }} />
                           <span>{tr('Tema Tampilan Sistem', 'System Visual Themes')}</span>
                         </p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          {tr('Aktif:', 'Active:')} <span className="font-bold">{currentThemeObj.name}</span>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {tr('Aktif:', 'Active:')} <span className="font-semibold">{currentThemeObj.name}</span>
                         </p>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md dabaco-badge-accent border">
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                         {SYSTEM_THEMES.length} {tr('Konsep', 'Themes')}
                       </span>
                     </div>
 
-                    {/* Light Themes Group */}
                     <div className="mb-2.5">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1 mb-1.5 flex items-center gap-1">
+                      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-1 mb-1.5 flex items-center gap-1.5">
                         <Sun className="w-3 h-3 text-amber-500" />
                         {tr('Mode Terang (Light)', 'Light Mode')}
                       </p>
@@ -432,11 +425,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 onSelectTheme(theme.id);
                                 setThemeDropdownOpen(false);
                               }}
-                              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
                                 isSelected
                                   ? darkMode
                                     ? 'bg-white/10 border-white/25'
-                                    : 'bg-slate-100/90 border-slate-300 shadow-2xs'
+                                    : 'bg-slate-100/90 border-slate-300'
                                   : darkMode
                                   ? 'border-transparent hover:bg-white/5'
                                   : 'border-transparent hover:bg-slate-50'
@@ -444,7 +437,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div
-                                  className="w-9 h-7 rounded-lg border overflow-hidden flex shrink-0 shadow-2xs"
+                                  className="w-9 h-7 rounded-lg border overflow-hidden flex shrink-0"
                                   style={{ backgroundColor: theme.swatches.bg, borderColor: theme.swatches.border }}
                                 >
                                   <div className="w-2.5 h-full" style={{ backgroundColor: theme.swatches.sidebar, borderRight: `1px solid ${theme.swatches.border}` }} />
@@ -458,8 +451,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 </div>
                                 <div className="min-w-0">
                                   <p className="text-xs font-bold leading-tight truncate">{theme.name}</p>
-                                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                                    {theme.tagline} &bull; {language === 'en' ? theme.recommendedForEn : theme.recommendedFor}
+                                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                    {theme.tagline} &middot; {language === 'en' ? theme.recommendedForEn : theme.recommendedFor}
                                   </p>
                                 </div>
                               </div>
@@ -477,9 +470,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </div>
                     </div>
 
-                    {/* Dark Themes Group */}
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1 mb-1.5 flex items-center gap-1">
+                      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-1 mb-1.5 flex items-center gap-1.5">
                         <Moon className="w-3 h-3 text-indigo-400" />
                         {tr('Mode Gelap (Dark)', 'Dark Mode')}
                       </p>
@@ -494,11 +486,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 onSelectTheme(theme.id);
                                 setThemeDropdownOpen(false);
                               }}
-                              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
                                 isSelected
                                   ? darkMode
                                     ? 'bg-white/10 border-white/25'
-                                    : 'bg-slate-100/90 border-slate-300 shadow-2xs'
+                                    : 'bg-slate-100/90 border-slate-300'
                                   : darkMode
                                   ? 'border-transparent hover:bg-white/5'
                                   : 'border-transparent hover:bg-slate-50'
@@ -506,7 +498,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div
-                                  className="w-9 h-7 rounded-lg border overflow-hidden flex shrink-0 shadow-2xs"
+                                  className="w-9 h-7 rounded-lg border overflow-hidden flex shrink-0"
                                   style={{ backgroundColor: theme.swatches.bg, borderColor: theme.swatches.border }}
                                 >
                                   <div className="w-2.5 h-full" style={{ backgroundColor: theme.swatches.sidebar, borderRight: `1px solid ${theme.swatches.border}` }} />
@@ -520,8 +512,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 </div>
                                 <div className="min-w-0">
                                   <p className="text-xs font-bold leading-tight truncate">{theme.name}</p>
-                                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                                    {theme.tagline} &bull; {language === 'en' ? theme.recommendedForEn : theme.recommendedFor}
+                                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                    {theme.tagline} &middot; {language === 'en' ? theme.recommendedForEn : theme.recommendedFor}
                                   </p>
                                 </div>
                               </div>
@@ -543,14 +535,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {/* Quick Dark / Light Mode Switcher */}
             {setDarkMode && (
               <button
+                type="button"
                 onClick={() => setDarkMode(!darkMode)}
-                className={`p-1.5 sm:p-2 rounded-lg transition-all cursor-pointer relative ${
+                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer relative ${
                   darkMode
-                    ? 'hover:bg-slate-700/70 text-amber-400'
-                    : 'hover:bg-white text-slate-700 hover:shadow-2xs'
+                    ? 'hover:bg-slate-800 text-amber-400'
+                    : 'hover:bg-white text-slate-700'
                 }`}
                 title={
                   darkMode
@@ -558,100 +550,99 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : tr('Beralih ke Mode Gelap (Ctrl+D)', 'Switch to Dark Mode (Ctrl+D)')
                 }
               >
-                {darkMode ? <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
+                {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
                 {isAltPressed && (
-                  <span className="absolute -bottom-1 -right-1 px-1 py-0.2 rounded bg-amber-400 text-slate-950 font-mono font-black text-[8px] shadow-sm animate-bounce">
+                  <span className="absolute -bottom-1 -right-1 px-1 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[8px]">
                     ^D
                   </span>
                 )}
               </button>
             )}
 
-            {/* Notifications Alert Button */}
             <button
+              type="button"
               onClick={onOpenAlerts}
-              className={`p-1.5 sm:p-2 rounded-lg transition-all cursor-pointer relative ${
+              className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer relative ${
                 darkMode
-                  ? 'hover:bg-slate-700/70 text-slate-300 hover:text-white'
-                  : 'hover:bg-white text-slate-600 hover:text-slate-900 hover:shadow-2xs'
+                  ? 'hover:bg-slate-800 text-slate-300 hover:text-white'
+                  : 'hover:bg-white text-slate-600 hover:text-slate-900'
               }`}
               title={tr('Lihat peringatan anggaran (Alt+8)', 'View budget alerts (Alt+8)')}
             >
-              <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Bell className="w-3.5 h-3.5" />
               {unreadAlerts.length > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs animate-pulse">
+                <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-mono tabular-nums font-bold flex items-center justify-center">
                   {unreadAlerts.length}
                 </span>
               )}
               {isAltPressed && (
-                <span className="absolute -bottom-1 -left-1 px-1 py-0.2 rounded bg-amber-400 text-slate-950 font-mono font-black text-[8px] shadow-sm animate-bounce">
+                <span className="absolute -bottom-1 -left-1 px-1 rounded bg-amber-400 text-slate-950 font-mono font-bold text-[8px]">
                   ^8
                 </span>
               )}
             </button>
           </div>
 
-          {/* Divider */}
-          <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden xl:block" />
-
-          {/* GROUP 3: Live Clock & Date */}
-          <div className="hidden xl:flex flex-col items-end text-right justify-center shrink-0">
-            <span className="font-mono tabular-nums font-bold text-xs leading-none text-slate-800 dark:text-slate-200">
+          {/* Live Clock & Date */}
+          <div className="hidden xl:flex flex-col items-end text-right justify-center shrink-0 pl-1">
+            <span className="font-mono tabular-nums font-bold text-xs leading-none text-slate-800 dark:text-slate-100">
               {timeString || '00:00:00'}
             </span>
-            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-1 leading-none">
+            <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-1 leading-none whitespace-nowrap">
               <Calendar className="w-2.5 h-2.5 opacity-70" />
               {dateString || 'Mon, 14 Sep 2026'}
             </span>
           </div>
 
-          {/* GROUP 4: User Profile & Dropdown */}
+          {/* User Account Trigger */}
           <div className="relative" ref={dropdownRef}>
             <button
+              type="button"
               onClick={() => {
                 setUserDropdownOpen(!userDropdownOpen);
                 setThemeDropdownOpen(false);
               }}
-              className={`flex items-center gap-2 p-1 sm:pl-2 rounded-xl transition-all cursor-pointer border ${
+              className={`flex items-center gap-2 p-1 sm:pl-1.5 sm:pr-2 rounded-xl transition-colors cursor-pointer border ${
                 darkMode
-                  ? 'border-transparent hover:border-slate-700 hover:bg-slate-800/80'
-                  : 'border-transparent hover:border-slate-200 hover:bg-slate-100/90'
+                  ? 'border-slate-800/80 hover:border-slate-700 hover:bg-slate-800/60'
+                  : 'border-slate-200/80 hover:border-slate-300 hover:bg-slate-100/80'
               }`}
             >
-              <div className="relative">
-                <div className="w-8 h-8 rounded-xl dabaco-avatar-accent text-white font-black text-xs flex items-center justify-center shadow-xs">
-                  A
-                </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#090d16]" />
+              <div className="w-7.5 h-7.5 rounded-lg dabaco-avatar-accent text-white font-display font-bold text-xs flex items-center justify-center shrink-0">
+                A
               </div>
-
               <div className="hidden xl:block text-left text-xs leading-tight">
-                <p className="font-bold text-slate-800 dark:text-white">Admin HR</p>
+                <p className="font-bold text-slate-900 dark:text-white">Admin HR</p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400">HR Controller</p>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden xl:block" />
             </button>
 
-            {/* Dropdown Menu */}
             {userDropdownOpen && (
-              <div className={`absolute right-0 mt-2 w-56 rounded-2xl border shadow-xl p-2 z-50 transition-all animate-in fade-in zoom-in-95 duration-150 ${
-                darkMode ? 'bg-[#0f1422] border-slate-800 text-white shadow-black/60' : 'bg-white border-slate-200 text-slate-900 shadow-slate-300/40'
-              }`}>
-                <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: currentThemeObj.swatches.accent }}>
+              <div
+                className={`absolute right-0 mt-2 w-60 rounded-2xl border shadow-xl p-2 z-50 transition-all ${
+                  darkMode ? 'bg-[#0f1422] border-slate-800 text-white shadow-black/60' : 'bg-white border-slate-200 text-slate-900 shadow-slate-300/40'
+                }`}
+              >
+                <div className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-800">
+                  <div
+                    className="flex items-center gap-1.5 text-[11px] font-semibold mb-1"
+                    style={{ color: currentThemeObj.swatches.accent }}
+                  >
                     <ShieldCheck className="w-3.5 h-3.5" />
                     PT Ajinomoto Indonesia
                   </div>
                   <p className="text-xs font-bold text-slate-900 dark:text-white">HR Administrator</p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">paajinomoto@gmail.com</p>
-                  <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md">
-                    <CheckCircle2 className="w-2.5 h-2.5" />
-                    {tr('Sesi Aktif • Role Controller', 'Active Session • Controller Role')}
+                  <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="w-3 h-3 shrink-0" />
+                    <span>{tr('Sesi Aktif · Role Controller', 'Active Session · Controller Role')}</span>
                   </div>
                 </div>
 
                 {onLogout && (
                   <button
+                    type="button"
                     onClick={() => {
                       setUserDropdownOpen(false);
                       onLogout();
@@ -665,7 +656,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
           </div>
-
         </div>
       </div>
     </header>

@@ -43,6 +43,106 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
  */
 const RAW_ENTERPRISE_DICTIONARY: Array<[string, string]> = [
   // =========================================================
+  // 0. REDESIGNED EXECUTIVE DASHBOARD COCKPIT PHRASES
+  // =========================================================
+  [
+    'Unit cost center dengan disiplin penyerapan biaya paling optimal terhadap budget',
+    'Cost center units with the strongest budget absorption discipline'
+  ],
+  [
+    'Komparasi Actual Spending vs Forecasted Budget',
+    'Actual Spending vs Forecasted Budget Comparison'
+  ],
+  [
+    'Indikator performa cost discipline terhadap plafon budget FY',
+    'Cost discipline performance indicator against annual budget ceiling FY'
+  ],
+  [
+    'Belum ada realisasi pengeluaran pada periode ini.',
+    'No actual expenditures recorded for this period yet.'
+  ],
+  [
+    'Penyerapan Terbesar (Top Cost Center)',
+    'Highest Absorption (Top Cost Center)'
+  ],
+  [
+    'Progres Penyerapan terhadap Forecast',
+    'Absorption Progress vs Forecast'
+  ],
+  [
+    'Kokpit Serapan & Saldo Anggaran',
+    'Absorption & Balance Cockpit'
+  ],
+  [
+    'Arahkan kursor ke titik grafik untuk rincian',
+    'Hover over chart points for details'
+  ],
+  [
+    'Peringatan Ambang Batas Anggaran Terdeteksi',
+    'Budget Threshold Warning Detected'
+  ],
+  [
+    'dari total plafon budget tahunan',
+    'of total annual budget ceiling'
+  ],
+  [
+    'Ritme Bulanan (Apr – Mar)',
+    'Monthly Cadence (Apr – Mar)'
+  ],
+  [
+    'Ringkasan Keuangan FY',
+    'Financial Summary FY'
+  ],
+  [
+    'Cost Center Terukur',
+    'Measured Cost Centers'
+  ],
+  [
+    'Total Terdistribusi',
+    'Total Distributed'
+  ],
+  [
+    'Konsolidasi Pabrik',
+    'Factory Consolidated'
+  ],
+  [
+    'Serapan Rata-Rata',
+    'Average Absorption'
+  ],
+  [
+    'Melebihi Forecast',
+    'Exceeds Forecast'
+  ],
+  [
+    'Surplus Aman',
+    'Safe Surplus'
+  ],
+  [
+    'Defisit Kas',
+    'Cash Deficit'
+  ],
+  [
+    '12 Bulan (FY)',
+    '12 Months (FY)'
+  ],
+  [
+    '6 Bulan',
+    '6 Months'
+  ],
+  [
+    'Pos Item',
+    'Line Items'
+  ],
+  [
+    'Waspada',
+    'Warning'
+  ],
+  [
+    'Sehat',
+    'Healthy'
+  ],
+
+  // =========================================================
   // 1. FULL PARAGRAPHS & LONG SENTENCES (ALL MODULES)
   // =========================================================
   [

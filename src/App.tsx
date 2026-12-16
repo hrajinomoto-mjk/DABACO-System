@@ -2156,7 +2156,7 @@ export default function App() {
           />
 
           {/* Main Content Area */}
-          <div className={`flex-1 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-72'} pt-[68px] flex flex-col min-w-0 transition-all duration-300 ease-in-out`}>
+          <div className={`flex-1 ${isSidebarCollapsed ? 'lg:ml-[88px]' : 'lg:ml-[288px]'} pt-[76px] lg:pt-[86px] flex flex-col min-w-0 transition-all duration-300 ease-out`}>
             <Navbar
               activeTab={activeTab}
               onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
