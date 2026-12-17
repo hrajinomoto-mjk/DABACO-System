@@ -192,6 +192,8 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
           .reduce((s, r) => s + r.amount, 0);
         const remaining = bSum - rSum;
         const absorption = bSum > 0 ? (rSum / bSum) * 100 : 0;
+        const forecastRemaining = fSum - rSum;
+        const forecastAbsorption = fSum > 0 ? (rSum / fSum) * 100 : (rSum > 0 ? 100 : 0);
         return {
           code: cc.code,
           name: cc.label,
@@ -199,7 +201,9 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
           forecast: fSum,
           realization: rSum,
           remaining,
-          absorption
+          absorption,
+          forecastRemaining,
+          forecastAbsorption
         };
       })
       .filter(item => item.budget > 0 || item.realization > 0 || item.forecast > 0)
@@ -622,59 +626,110 @@ export const LookerStudioView: React.FC<LookerStudioViewProps> = ({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto scrollbar-thin">
+          <table className="w-full text-left text-xs min-w-[1040px]">
             <thead>
               <tr className={`border-b ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'} uppercase font-bold text-[10px] tracking-wider`}>
                 <th className="py-2.5 px-3">Cost Center</th>
                 <th className="py-2.5 px-3">Budget (IDR)</th>
                 <th className="py-2.5 px-3">Proyeksi Forecast (IDR)</th>
                 <th className="py-2.5 px-3">Realisasi Aktual (IDR)</th>
-                <th className="py-2.5 px-3">Sisa Budget (IDR)</th>
-                <th className="py-2.5 px-3">Tingkat Absorpsi</th>
+                <th className="py-2.5 px-3">Sisa Budget (B - Act)</th>
+                <th className="py-2.5 px-3">Sisa Proyeksi (FC - Act)</th>
+                <th className="py-2.5 px-3">Absorpsi Budget</th>
+                <th className="py-2.5 px-3">Absorpsi Proyeksi</th>
                 <th className="py-2.5 px-3 text-center">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
               {costCenterBreakdown.map((item) => {
-                const isHealthy = item.absorption <= 100;
+                const isBudgetHealthy = item.absorption <= 100;
+                const isForecastOver = item.forecastAbsorption > 100;
+                const isForecastWarn = item.forecastAbsorption > 85 && item.forecastAbsorption <= 100;
+                const isBudgetRemainingPositive = item.remaining >= 0;
+                const isForecastRemainingPositive = item.forecastRemaining >= 0;
+
+                const statusBadge = !isBudgetHealthy
+                  ? {
+                      label: 'Over Budget',
+                      cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
+                    }
+                  : isForecastOver
+                  ? {
+                      label: 'Over Forecast',
+                      cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
+                    }
+                  : isForecastWarn || item.absorption > 85
+                  ? {
+                      label: 'Waspada',
+                      cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
+                    }
+                  : {
+                      label: 'Optimal',
+                      cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                    };
+
                 return (
                   <tr key={item.code} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                     <td className="py-3 px-3">
                       <div className="font-bold text-slate-900 dark:text-white">{formatCostCenterLabel({ code: item.code, name: item.name })}</div>
                     </td>
-                    <td className="py-3 px-3 font-mono font-medium text-slate-800 dark:text-slate-200">
+                    <td className="py-3 px-3 font-mono font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
                       {formatIDR(item.budget)}
                     </td>
-                    <td className="py-3 px-3 font-mono font-medium text-amber-600 dark:text-amber-400">
+                    <td className="py-3 px-3 font-mono font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
                       {formatIDR(item.forecast)}
                     </td>
-                    <td className="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                    <td className="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
                       {formatIDR(item.realization)}
                     </td>
-                    <td className="py-3 px-3 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    <td className={`py-3 px-3 font-mono font-bold whitespace-nowrap ${isBudgetRemainingPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                       {formatIDR(item.remaining)}
+                    </td>
+                    <td className={`py-3 px-3 font-mono font-bold whitespace-nowrap ${isForecastRemainingPositive ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {formatIDR(item.forecastRemaining)}
                     </td>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2">
-                        <div className="w-20 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                        <div className="w-20 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden shrink-0">
                           <div
-                            className={`h-full rounded-full ${isHealthy ? 'bg-emerald-500' : 'bg-rose-500'}`}
-                            style={{ width: `${Math.min(item.absorption, 100)}%` }}
+                            className={`h-full rounded-full transition-all ${isBudgetHealthy ? 'bg-emerald-500' : 'bg-rose-500'}`}
+                            style={{ width: `${Math.min(Math.max(item.absorption, 0), 100)}%` }}
                           />
                         </div>
-                        <span className={`font-mono font-bold text-[11px] ${isHealthy ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                        <span className={`font-mono font-bold text-[11px] tabular-nums ${isBudgetHealthy ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                           {item.absorption.toFixed(1)}%
                         </span>
                       </div>
                     </td>
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-20 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden shrink-0">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              isForecastOver
+                                ? 'bg-rose-500'
+                                : isForecastWarn
+                                ? 'bg-amber-500'
+                                : 'bg-blue-500'
+                            }`}
+                            style={{ width: `${Math.min(Math.max(item.forecastAbsorption, 0), 100)}%` }}
+                          />
+                        </div>
+                        <span className={`font-mono font-bold text-[11px] tabular-nums ${
+                          isForecastOver
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : isForecastWarn
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-blue-600 dark:text-blue-400'
+                        }`}>
+                          {item.forecastAbsorption.toFixed(1)}%
+                        </span>
+                      </div>
+                    </td>
                     <td className="py-3 px-3 text-center">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                        isHealthy
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                          : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
-                      }`}>
-                        {isHealthy ? 'Optimal' : 'Over Budget'}
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap ${statusBadge.cls}`}>
+                        {statusBadge.label}
                       </span>
                     </td>
                   </tr>
